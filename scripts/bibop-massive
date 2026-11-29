@@ -3,7 +3,7 @@
 ################################################################################
 
 APP="bibop-massive"
-VER="1.12.4"
+VER="1.12.5"
 DESC="Utility for mass package testing"
 
 ################################################################################
@@ -176,11 +176,11 @@ checkEnv() {
       exit 1
     fi
 
-    dist=$(grep 'CPE_NAME' /etc/os-release | tr -d '"' | cut -d':' -f5)
+    dist=$(rpm -E '%{rhel}')
 
     case "$dist" in
-      "8"|"9") ;;
-      *) error "Unknown or unsupported OS version"
+      "8"|"9"|"10") ;;
+      *) error "Unknown or unsupported OS version (${dist:-unknown})"
          exit 1 ;;
     esac
   fi
@@ -290,7 +290,7 @@ filterRecipes() {
   for recipe in $recipe_list ; do
     if [[ -n "$dist" && -z "$validate" ]] ; then
       if [[ $recipe =~ .*-el[7-9]\.recipe$ ]] ; then
-        if [[ "$recipe" != "${recipe%-el?.recipe}-el${dist}.recipe" ]] ; then
+        if [[ "$recipe" != "${recipe%-el*.recipe}-el${dist}.recipe" ]] ; then
           continue
         fi
       else
