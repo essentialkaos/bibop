@@ -1,4 +1,4 @@
-<p align="center"><a href="#recipe-syntax"><img src="https://gh.kaos.st/bibop-cookbook.svg"/></a></p>
+<p align="center"><a href="#recipe-syntax"><img src="https://raw.githubusercontent.com/essentialkaos/bibop/refs/heads/develop/.github/images/cookbook-card.svg"/></a></p>
 
 * [Recipe Syntax](#recipe-syntax)
   * [Comments](#comments)
