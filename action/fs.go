@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/essentialkaos/ek/v14/fsutil"
 	"github.com/essentialkaos/ek/v14/hashutil"
@@ -528,7 +529,11 @@ func Touch(action *recipe.Action) error {
 		return fmt.Errorf("Path %q is unsafe", file)
 	}
 
-	err = os.WriteFile(file, []byte(""), 0644)
+	if fsutil.IsExist(file) {
+		err = os.Chtimes(file, time.Now(), time.Now())
+	} else {
+		err = os.WriteFile(file, []byte(""), 0644)
+	}
 
 	if err != nil {
 		return err
