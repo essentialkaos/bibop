@@ -289,7 +289,14 @@ func process(file string) {
 
 	rr := getRenderer()
 
-	if !e.Run(rr, r, tags) {
+	ok, err := e.Run(rr, r, tags)
+
+	if err != nil {
+		terminal.Error(err.Error())
+		os.Exit(1)
+	}
+
+	if !ok {
 		os.Exit(1)
 	}
 }

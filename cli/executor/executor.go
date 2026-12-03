@@ -188,13 +188,23 @@ func (e *Executor) Validate(r *recipe.Recipe, cfg *ValidationConfig) []error {
 }
 
 // Run run recipe on given executor
-func (e *Executor) Run(rr render.Renderer, r *recipe.Recipe, tags []string) bool {
+func (e *Executor) Run(rr render.Renderer, r *recipe.Recipe, tags []string) (bool, error) {
 	rr.Start(r)
 
-	cwd, _ := os.Getwd()
+	cwd, err := os.Getwd()
+
+	if err != nil {
+		return false, fmt.Errorf("Can't get current working directory: %v", err)
+	}
 
 	if r.Dir != "" {
-		os.Chdir(r.Dir)
+		err = os.Chdir(r.Dir)
+
+		if err != nil {
+			return false, fmt.Errorf("Can't change working directory to %q: %v", r.Dir, err)
+		}
+
+		defer os.Chdir(cwd) //nolint:errcheck
 	}
 
 	e.wrkDirObjs = getWorkingDirObjects(r.Dir)
@@ -202,14 +212,15 @@ func (e *Executor) Run(rr render.Renderer, r *recipe.Recipe, tags []string) bool
 	applyRecipeOptions(e, rr, r)
 	processRecipe(e, rr, r, tags)
 
-	os.Chdir(cwd)
-
 	rr.Result(e.passes, e.fails, e.skipped)
 
 	cleanTempData()
-	cleanupWorkingDir(e, r.Dir)
 
-	return e.fails == 0
+	for _, err := range cleanupWorkingDir(e, r.Dir) {
+		fmtc.Printf("{y}Warning:{!} %v\n", err)
+	}
+
+	return e.fails == 0, nil
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -630,11 +641,13 @@ func getWorkingDirObjects(workingDir string) map[string]bool {
 	return result
 }
 
-// cleanupWorkingDir cleanup working dir
-func cleanupWorkingDir(e *Executor, workingDir string) {
+// cleanupWorkingDir cleanup working dir and returns errors (if any)
+func cleanupWorkingDir(e *Executor, workingDir string) []error {
 	if e.config.DisableCleanup {
-		return
+		return nil
 	}
+
+	var errs []error
 
 	targets := fsutil.ListAll(workingDir, false)
 	fsutil.ListToAbsolute(workingDir, targets)
@@ -644,6 +657,12 @@ func cleanupWorkingDir(e *Executor, workingDir string) {
 			continue
 		}
 
-		os.RemoveAll(target)
+		err := os.RemoveAll(target)
+
+		if err != nil {
+			errs = append(errs, fmt.Errorf("Can't remove %q: %v", target, err))
+		}
 	}
+
+	return errs
 }
