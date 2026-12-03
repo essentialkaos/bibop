@@ -289,7 +289,7 @@ filterRecipes() {
 
   for recipe in $recipe_list ; do
     if [[ -n "$dist" && -z "$validate" ]] ; then
-      if [[ $recipe =~ .*-el[7-9]\.recipe$ ]] ; then
+      if [[ $recipe =~ .*-el[0-9]+\.recipe$ ]] ; then
         if [[ "$recipe" != "${recipe%-el*.recipe}-el${dist}.recipe" ]] ; then
           continue
         fi
