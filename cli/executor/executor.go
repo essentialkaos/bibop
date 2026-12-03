@@ -222,10 +222,12 @@ func (t *PTY) Close() {
 
 	if t.pty != nil {
 		t.pty.Close()
+		t.pty = nil
 	}
 
 	if t.tty != nil {
-		t.pty.Close()
+		t.tty.Close()
+		t.tty = nil
 	}
 }
 
