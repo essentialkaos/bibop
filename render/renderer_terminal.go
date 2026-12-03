@@ -66,7 +66,7 @@ func (rr *TerminalRenderer) Start(r *recipe.Recipe) {
 // CommandStarted prints info about started command
 func (rr *TerminalRenderer) CommandStarted(c *recipe.Command) {
 	fmtc.NewLine()
-	rr.renderMessage("  " + rr.formatCommandInfo(c))
+	rr.renderMessage("  %s", rr.formatCommandInfo(c))
 	fmtc.NewLine()
 }
 
@@ -331,35 +331,37 @@ func (rr *TerminalRenderer) renderMessage(f string, a ...interface{}) {
 	fmtc.Printf("{s}…{!}")
 }
 
-// formatCommandInfo formats command info
+// formatCommandInfo formats command info (recipe-controlled parts are embedded via
+// %s sprinted through fmtc.Render so the result contains ANSI codes already, and
+// never reaches a format string where {…} of recipe text would be re-parsed as tags)
 func (rr *TerminalRenderer) formatCommandInfo(c *recipe.Command) string {
 	var info string
 
 	if c.Tag != "" {
-		info += fmt.Sprintf("{s}(%s){!} ", c.Tag)
+		info += fmtc.Sprintf("{s}(%s){!} ", c.Tag)
 	}
 
 	if c.IsHollow() {
 		if c.Description == "" {
-			return info + "{*}- Empty command -{!}"
+			return info + fmtc.Sprintf("{*}- Empty command -{!}")
 		}
 
-		return info + fmt.Sprintf("{*}%s{!} ", c.Description)
+		return info + fmtc.Sprintf("{*}%s{!} ", c.Description)
 	}
 
 	if c.Description != "" {
-		info += fmt.Sprintf("{*}%s{!} {s}→{!} ", c.Description)
+		info += fmtc.Sprintf("{*}%s{!} {s}→{!} ", c.Description)
 	}
 
 	if c.User != "" {
-		info += fmt.Sprintf("{c*}[%s]{!} ", c.User)
+		info += fmtc.Sprintf("{c*}[%s]{!} ", c.User)
 	}
 
 	if len(c.Env) != 0 {
-		info += fmt.Sprintf("{s}%s{!} ", strings.Join(c.Env, " "))
+		info += fmtc.Sprintf("{s}%s{!} ", strings.Join(c.Env, " "))
 	}
 
-	info += fmt.Sprintf("{c-}%s{!}", c.GetCmdline())
+	info += fmtc.Sprintf("{c-}%s{!}", c.GetCmdline())
 
 	return info
 }
@@ -396,7 +398,8 @@ func (rr *TerminalRenderer) formatActionTime(a *recipe.Action) string {
 	}
 }
 
-// formatActionArgs formats command arguments and return it as string
+// formatActionArgs formats command arguments and return it as string (args are
+// pre-rendered through fmtc so {…} inside recipe args never reaches a fmtc format)
 func (rr *TerminalRenderer) formatActionArgs(a *recipe.Action) string {
 	var result string
 
@@ -404,9 +407,9 @@ func (rr *TerminalRenderer) formatActionArgs(a *recipe.Action) string {
 		arg, _ := a.GetS(index)
 
 		if strings.Contains(arg, " ") {
-			result += "\"" + arg + "\""
+			result += "\"" + fmtc.Render(arg) + "\""
 		} else {
-			result += arg
+			result += fmtc.Render(arg)
 		}
 
 		if index+1 != len(a.Arguments) {
