@@ -99,11 +99,9 @@ func (rr *JSONRenderer) CommandSkipped(c *recipe.Command, isLast bool) {}
 func (rr *JSONRenderer) CommandFailed(c *recipe.Command, err error) {
 	rr.curCommand.IsFailed = true
 	rr.curCommand.ErrorMessage = err.Error()
-
-	rr.report.Commands = append(rr.report.Commands, rr.curCommand)
 }
 
-// CommandFailed prints info about executed command
+// CommandDone prints info about executed command
 func (rr *JSONRenderer) CommandDone(c *recipe.Command, isLast bool) {
 	rr.report.Commands = append(rr.report.Commands, rr.curCommand)
 }
@@ -119,11 +117,17 @@ func (rr *JSONRenderer) ActionFailed(a *recipe.Action, err error) {
 	action.ErrorMessage = err.Error()
 
 	rr.curCommand.Actions = append(rr.curCommand.Actions, action)
+	rr.curCommand.IsFailed = true
+	rr.report.Commands = append(rr.report.Commands, rr.curCommand)
 }
 
 // ActionDone prints info about successfully finished action
 func (rr *JSONRenderer) ActionDone(a *recipe.Action, isLast bool) {
 	rr.curCommand.Actions = append(rr.curCommand.Actions, rr.convertAction(a))
+
+	if isLast {
+		rr.report.Commands = append(rr.report.Commands, rr.curCommand)
+	}
 }
 
 // Result prints info about test results
