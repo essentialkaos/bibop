@@ -422,11 +422,11 @@ func sendSignalToCmd(sig syscall.Signal, cmd *exec.Cmd) error {
 		return fmt.Errorf("Can't find process PID (process already dead?)")
 	}
 
-	if cmd.ProcessState.Exited() {
+	if cmd.ProcessState != nil {
 		return fmt.Errorf("Can't send signal - process already dead")
 	}
 
-	return signal.Send(cmd.ProcessState.Pid(), sig)
+	return signal.Send(cmd.Process.Pid, sig)
 }
 
 // sendSignalToPID sends signal to PID from PID file
