@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 
 	"github.com/essentialkaos/bibop/recipe"
 	"github.com/essentialkaos/ek/v14/strutil"
@@ -25,6 +26,7 @@ type Handler func(action *recipe.Action) error
 
 // Store it is storage for stdout and stderr data
 type OutputContainer struct {
+	mu   sync.RWMutex
 	buf  *bytes.Buffer
 	size int
 }
@@ -48,6 +50,9 @@ func (c *OutputContainer) Write(data []byte) {
 		return
 	}
 
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
 	if c.buf == nil {
 		c.buf = bytes.NewBuffer(nil)
 	}
@@ -68,16 +73,30 @@ func (c *OutputContainer) Write(data []byte) {
 
 // Bytes returns data as a byte slice
 func (c *OutputContainer) Bytes() []byte {
-	if c == nil || c.buf == nil {
+	if c == nil {
 		return []byte{}
 	}
 
-	return c.buf.Bytes()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	if c.buf == nil {
+		return []byte{}
+	}
+
+	return bytes.Clone(c.buf.Bytes())
 }
 
 // String return data as a string
 func (c *OutputContainer) String() string {
-	if c == nil || c.buf == nil {
+	if c == nil {
+		return ""
+	}
+
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	if c.buf == nil {
 		return ""
 	}
 
@@ -86,15 +105,23 @@ func (c *OutputContainer) String() string {
 
 // Tail return the last lines of output
 func (c *OutputContainer) Tail(lines int) string {
-	if c.IsEmpty() {
+	if c == nil {
 		return ""
 	}
 
-	if c.buf.Len() < lines+2 {
-		return c.String()
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	if c.buf == nil || c.buf.Len() == 0 {
+		return ""
 	}
 
 	data := c.buf.Bytes()
+
+	if c.buf.Len() < lines+2 {
+		return string(data)
+	}
+
 	line := 0
 
 	for i := len(data) - 2; i >= 0; i-- {
@@ -112,12 +139,26 @@ func (c *OutputContainer) Tail(lines int) string {
 
 // IsEmpty returns true if container is empty
 func (c *OutputContainer) IsEmpty() bool {
-	return c == nil || c.buf == nil || c.buf.Len() == 0
+	if c == nil {
+		return true
+	}
+
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	return c.buf == nil || c.buf.Len() == 0
 }
 
 // Purge clears data
 func (c *OutputContainer) Purge() {
-	if c == nil || c.buf == nil {
+	if c == nil {
+		return
+	}
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.buf == nil {
 		return
 	}
 
