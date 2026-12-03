@@ -8,11 +8,13 @@ package action
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"crypto/sha256"
 	"fmt"
-	"hash/crc32"
 	"os"
+	"path/filepath"
 
 	"github.com/essentialkaos/ek/v14/fsutil"
+	"github.com/essentialkaos/ek/v14/hashutil"
 
 	"github.com/essentialkaos/bibop/recipe"
 )
@@ -42,15 +44,15 @@ func Backup(action *recipe.Action, tmpDir string) error {
 		return fmt.Errorf("Object %s is not a file", path)
 	}
 
-	pathCRC32 := calcCRC32Q(path)
+	backupFile := getBackupFile(tmpDir, path)
 
-	err = fsutil.CopyFile(path, tmpDir+"/"+pathCRC32)
+	err = fsutil.CopyFile(path, backupFile)
 
 	if err != nil {
 		return fmt.Errorf("Can't backup file: %v", err)
 	}
 
-	err = fsutil.CopyAttr(path, tmpDir+"/"+pathCRC32)
+	err = fsutil.CopyAttr(path, backupFile)
 
 	if err != nil {
 		return fmt.Errorf("Can't copy attributes: %v", err)
@@ -73,8 +75,7 @@ func BackupRestore(action *recipe.Action, tmpDir string) error {
 		return err
 	}
 
-	pathCRC32 := calcCRC32Q(path)
-	backupFile := tmpDir + "/" + pathCRC32
+	backupFile := getBackupFile(tmpDir, path)
 
 	switch {
 	case !isSafePath:
@@ -106,8 +107,13 @@ func BackupRestore(action *recipe.Action, tmpDir string) error {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// calcCRC32Q calculate CRC32 checksum
-func calcCRC32Q(data string) string {
-	table := crc32.MakeTable(0xD5828281)
-	return fmt.Sprintf("%08x", crc32.Checksum([]byte(data), table))
+// getBackupFile returns path to backup file for given path
+func getBackupFile(tmpDir, path string) string {
+	absPath, err := filepath.Abs(path)
+
+	if err != nil {
+		absPath = path
+	}
+
+	return tmpDir + "/" + hashutil.String(absPath, sha256.New()).String()
 }
