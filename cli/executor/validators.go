@@ -230,7 +230,13 @@ func checkRPMPackages(pkgs []string) []error {
 	cmd.Env = []string{"LC_ALL=C"}
 	cmd.Args = append(cmd.Args, pkgs...)
 
-	output, _ := cmd.Output()
+	output, err := cmd.Output()
+
+	// rpm exits with a non-zero code if any package is missing, but still prints
+	// the missing packages to stdout, so fail only when there is no output at all
+	if err != nil && len(output) == 0 {
+		return []error{fmt.Errorf("Can't check RPM packages: %v", err)}
+	}
 
 	var errs []error
 
@@ -250,7 +256,11 @@ func checkDEBPackages(pkgs []string) []error {
 	cmd.Env = []string{"LC_ALL=C"}
 	cmd.Args = append(cmd.Args, pkgs...)
 
-	output, _ := cmd.Output()
+	output, err := cmd.Output()
+
+	if err != nil && len(output) == 0 {
+		return []error{fmt.Errorf("Can't check DEB packages: %v", err)}
+	}
 
 	var errs []error
 
