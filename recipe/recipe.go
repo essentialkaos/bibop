@@ -156,7 +156,13 @@ func (r *Recipe) AddCommand(cmd *Command, tag string, isNested bool) error {
 		if isNested {
 			cmd.GroupID = r.Commands.Last().GroupID
 		} else {
-			cmd.GroupID = r.Commands.Last().GroupID + 1
+			groupID := r.Commands.Last().GroupID + 1
+
+			if groupID == MAX_GROUP_ID {
+				return fmt.Errorf("Recipe contains too many command groups (maximum is %d)", MAX_GROUP_ID-1)
+			}
+
+			cmd.GroupID = groupID
 		}
 	}
 
