@@ -62,7 +62,19 @@ func (rr *TAP14Renderer) CommandSkipped(c *recipe.Command, isLast bool) {
 
 // CommandFailed prints info about failed command
 func (rr *TAP14Renderer) CommandFailed(c *recipe.Command, err error) {
-	fmt.Printf("Bail out! %v\n", err)
+	for _, a := range c.Actions {
+		fmt.Printf(
+			"    not ok %d - %s %s\n",
+			a.Index()+1,
+			rr.formatActionName(a),
+			rr.formatActionArgs(a),
+		)
+		fmt.Print("      ---\n")
+		fmt.Printf("      message: 'Command failed to start: %s'\n", escapeYAML(err.Error()))
+		fmt.Print("      ...\n")
+	}
+
+	fmt.Printf("not ok %d - %s\n", c.Index()+1, rr.getCommandInfo(c))
 }
 
 // CommandFailed prints info about executed command
@@ -86,9 +98,21 @@ func (rr *TAP14Renderer) ActionFailed(a *recipe.Action, err error) {
 		rr.formatActionArgs(a),
 	)
 	fmt.Print("      ---\n")
-	fmt.Printf("      message: '%v'\n", err)
+	fmt.Printf("      message: '%s'\n", escapeYAML(err.Error()))
+	fmt.Print("      ...\n")
+
+	for _, ra := range remainingActions(a) {
+		fmt.Printf(
+			"    ok %d - %s %s # SKIP not executed\n",
+			ra.Index()+1,
+			rr.formatActionName(ra),
+			rr.formatActionArgs(ra),
+		)
+	}
 
 	rr.commandFailed = true
+
+	fmt.Printf("not ok %d - %s\n", a.Command.Index()+1, rr.getCommandInfo(a.Command))
 }
 
 // ActionDone prints info about successfully finished action
