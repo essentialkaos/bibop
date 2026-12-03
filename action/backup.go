@@ -84,22 +84,31 @@ func BackupRestore(action *recipe.Action, tmpDir string) error {
 		return fmt.Errorf("Backup file for %s does not exist", path)
 	}
 
-	err = os.Remove(path)
+	// Restore to a temporary file next to the target and rename it over the
+	// original, so the original file is never removed before the backup data
+	// is fully in place
+	tmpFile := path + ".bibop-restore"
 
-	if err != nil {
-		return fmt.Errorf("Can't remove original file: %v", err)
-	}
-
-	err = fsutil.CopyFile(backupFile, path)
+	err = fsutil.CopyFile(backupFile, tmpFile)
 
 	if err != nil {
 		return fmt.Errorf("Can't copy backup file: %v", err)
 	}
 
-	err = fsutil.CopyAttr(backupFile, path)
+	err = fsutil.CopyAttr(backupFile, tmpFile)
 
 	if err != nil {
+		os.Remove(tmpFile) //nolint:errcheck
+
 		return fmt.Errorf("Can't copy attributes: %v", err)
+	}
+
+	err = os.Rename(tmpFile, path)
+
+	if err != nil {
+		os.Remove(tmpFile) //nolint:errcheck
+
+		return fmt.Errorf("Can't restore file: %v", err)
 	}
 
 	return nil
