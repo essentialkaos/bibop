@@ -34,6 +34,16 @@ func Chdir(action *recipe.Action) error {
 		return err
 	}
 
+	isSafePath, err := checkPathSafety(action.Command.Recipe, path)
+
+	if err != nil {
+		return err
+	}
+
+	if !isSafePath {
+		return fmt.Errorf("Path %q is unsafe", path)
+	}
+
 	err = os.Chdir(path)
 
 	if err != nil {
@@ -560,6 +570,10 @@ func Remove(action *recipe.Action) error {
 
 	if err != nil {
 		return err
+	}
+
+	if target == "." || target == action.Command.Recipe.Dir {
+		return fmt.Errorf("Can't remove working dir itself")
 	}
 
 	isSafePath, err := checkPathSafety(action.Command.Recipe, target)

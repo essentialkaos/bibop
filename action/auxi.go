@@ -9,6 +9,7 @@ package action
 
 import (
 	"bytes"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -125,7 +126,7 @@ func (c *OutputContainer) Purge() {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// checkPathSafety return true if path is save
+// checkPathSafety return true if path is safe to touch (inside the recipe working dir)
 func checkPathSafety(r *recipe.Recipe, path string) (bool, error) {
 	if r.UnsafeActions {
 		return true, nil
@@ -134,16 +135,54 @@ func checkPathSafety(r *recipe.Recipe, path string) (bool, error) {
 	targetPath, err := filepath.Abs(path)
 
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("Can't get absolute path of %q: %w", path, err)
 	}
 
 	workingDir, err := filepath.Abs(r.Dir)
 
 	if err != nil {
-		return false, err
+		return false, fmt.Errorf("Can't get absolute path of working dir: %w", err)
 	}
 
-	return strings.HasPrefix(targetPath, workingDir), nil
+	targetPath = resolvePath(targetPath)
+	workingDir = resolvePath(workingDir)
+
+	return isInsideDir(workingDir, targetPath), nil
+}
+
+// resolvePath resolves symlinks in path; for a non-existent leaf (a file yet to be
+// created) it resolves the deepest existing ancestor and re-attaches the rest
+func resolvePath(path string) string {
+	path = filepath.Clean(path)
+
+	rest := []string{}
+
+	for {
+		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+			parts := append([]string{resolved}, rest...)
+			return filepath.Join(parts...)
+		}
+
+		parent := filepath.Dir(path)
+
+		if parent == path {
+			return filepath.Join(append([]string{path}, rest...)...)
+		}
+
+		rest = append([]string{filepath.Base(path)}, rest...)
+		path = parent
+	}
+}
+
+// isInsideDir reports whether target is dir itself or lives under it
+func isInsideDir(dir, target string) bool {
+	rel, err := filepath.Rel(dir, target)
+
+	if err != nil {
+		return false
+	}
+
+	return rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)))
 }
 
 // fmtValue formats value
