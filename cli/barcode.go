@@ -29,14 +29,14 @@ func printBarcode(r *recipe.Recipe) {
 		printErrorAndExit(err.Error())
 	}
 
-	recipeCrc := hashutil.File(r.File, sha256.New())
+	recipeHash := hashutil.File(r.File, sha256.New())
 
-	if err != nil {
-		printErrorAndExit(err.Error())
+	if recipeHash.IsEmpty() {
+		printErrorAndExit(fmt.Sprintf("Can't read recipe file %q", r.File))
 	}
 
 	fmt.Println(barcode.Dots(
-		append(pkgsInfo, []byte(recipeCrc)...),
+		append(pkgsInfo, []byte(recipeHash)...),
 	))
 }
 
@@ -44,6 +44,10 @@ func printBarcode(r *recipe.Recipe) {
 
 // getPackagesInfo returns unique info about installed packages
 func getPackagesInfo(pkgs []string) ([]byte, error) {
+	if len(pkgs) == 0 {
+		return []byte{}, nil
+	}
+
 	switch {
 	case env.Which("rpm") != "":
 		return getRPMPackagesInfo(pkgs)
