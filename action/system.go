@@ -351,6 +351,18 @@ func Env(action *recipe.Action) error {
 
 	envValue := os.Getenv(name)
 
+	// Command line environment variables (e.g. "FOO=bar cmd") are set only for
+	// the spawned process, so they have priority over the current environment
+	if action.Command != nil {
+		for _, variable := range action.Command.Env {
+			varName, varValue, hasValue := strings.Cut(variable, "=")
+
+			if hasValue && varName == name {
+				envValue = varValue
+			}
+		}
+	}
+
 	switch {
 	case !action.Negative && envValue != value:
 		return fmt.Errorf(
