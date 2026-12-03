@@ -116,7 +116,12 @@ func OutputMatch(action *recipe.Action, output *OutputContainer) error {
 		return err
 	}
 
-	rg := regexp.MustCompile(pattern)
+	rg, err := regexp.Compile(pattern)
+
+	if err != nil {
+		return fmt.Errorf("Can't compile pattern %q: %v", pattern, err)
+	}
+
 	isMatch := rg.Match(output.Bytes())
 
 	switch {
