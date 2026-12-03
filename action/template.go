@@ -9,12 +9,18 @@ package action
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"text/template"
 
 	"github.com/essentialkaos/bibop/recipe"
 )
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// MAX_TEMPLATE_SIZE is maximum template file size
+const MAX_TEMPLATE_SIZE int64 = 16 * 1024 * 1024
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
@@ -69,7 +75,7 @@ func Template(action *recipe.Action) error {
 		}
 	}
 
-	tmplData, err := os.ReadFile(source)
+	tmplData, err := readTemplate(source)
 
 	if err != nil {
 		return fmt.Errorf("Can't read template %q: %v", source, err)
@@ -97,6 +103,29 @@ func Template(action *recipe.Action) error {
 	}
 
 	return nil
+}
+
+// readTemplate reads template file with size limit
+func readTemplate(source string) ([]byte, error) {
+	fd, err := os.Open(source)
+
+	if err != nil {
+		return nil, err
+	}
+
+	defer fd.Close()
+
+	fi, err := fd.Stat()
+
+	if err != nil {
+		return nil, err
+	}
+
+	if fi.Size() > MAX_TEMPLATE_SIZE {
+		return nil, fmt.Errorf("Template file is too big (maximum is %d bytes)", MAX_TEMPLATE_SIZE)
+	}
+
+	return io.ReadAll(io.LimitReader(fd, MAX_TEMPLATE_SIZE))
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
