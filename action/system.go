@@ -91,7 +91,10 @@ func WaitPID(action *recipe.Action) error {
 	timeout = mathutil.Between(timeout, 0.01, 3600.0)
 	timeoutDur := timeutil.ToSeconds(timeout)
 
-	for range time.NewTicker(25 * time.Millisecond).C {
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+
+	for range ticker.C {
 		if time.Since(start) >= timeoutDur {
 			break
 		}
@@ -151,7 +154,10 @@ func WaitFS(action *recipe.Action) error {
 	timeout = mathutil.Between(timeout, 0.01, 3600.0)
 	timeoutDur := timeutil.ToSeconds(timeout)
 
-	for range time.NewTicker(25 * time.Millisecond).C {
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+
+	for range ticker.C {
 		switch {
 		case !action.Negative && fsutil.IsExist(file),
 			action.Negative && !fsutil.IsExist(file):
@@ -207,7 +213,10 @@ func WaitConnect(action *recipe.Action) error {
 	timeout = mathutil.Between(timeout, 0.01, 3600.0)
 	timeoutDur := timeutil.ToSeconds(timeout)
 
-	for range time.NewTicker(25 * time.Millisecond).C {
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+
+	for range ticker.C {
 		conn, err := net.DialTimeout(network, address, time.Second)
 
 		if conn != nil {

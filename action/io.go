@@ -51,7 +51,10 @@ func Expect(action *recipe.Action, output *OutputContainer) error {
 	timeout = mathutil.Between(timeout, 0.01, 3600.0)
 	timeoutDur := timeutil.ToSeconds(timeout)
 
-	for range time.NewTicker(_DATA_READ_PERIOD).C {
+	ticker := time.NewTicker(_DATA_READ_PERIOD)
+	defer ticker.Stop()
+
+	for range ticker.C {
 		if bytes.Contains(output.Bytes(), []byte(substr)) {
 			output.Purge()
 			return nil
@@ -74,9 +77,13 @@ func WaitOutput(action *recipe.Action, output *OutputContainer) error {
 	}
 
 	start := time.Now()
+	timeout = mathutil.Between(timeout, 0.01, 3600.0)
 	timeoutDur := timeutil.ToSeconds(timeout)
 
-	for range time.NewTicker(_DATA_READ_PERIOD).C {
+	ticker := time.NewTicker(_DATA_READ_PERIOD)
+	defer ticker.Stop()
+
+	for range ticker.C {
 		if !output.IsEmpty() {
 			return nil
 		}

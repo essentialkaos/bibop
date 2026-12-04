@@ -65,7 +65,10 @@ func Exit(action *recipe.Action, cmd *exec.Cmd) error {
 
 	start = time.Now()
 
-	for range time.NewTicker(25 * time.Millisecond).C {
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+
+	for range ticker.C {
 		if cmd.ProcessState != nil && cmd.ProcessState.Exited() {
 			break
 		}
