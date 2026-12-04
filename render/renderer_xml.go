@@ -92,12 +92,14 @@ func (rr *XMLRenderer) CommandSkipped(c *recipe.Command, isLast bool) {}
 
 // CommandFailed prints info about failed command
 func (rr *XMLRenderer) CommandFailed(c *recipe.Command, err error) {
+	rr.data.WriteString("      </actions>\n")
 	rr.data.WriteString(fmt.Sprintf("      <status failed=\"true\">%s</status>\n", rr.xmlEscape(err.Error())))
 	rr.data.WriteString("    </command>\n")
 }
 
 // CommandDone prints info about executed command
 func (rr *XMLRenderer) CommandDone(c *recipe.Command, isLast bool) {
+	rr.data.WriteString("      </actions>\n")
 	rr.data.WriteString("      <status failed=\"false\"></status>\n")
 	rr.data.WriteString("    </command>\n")
 }
@@ -136,12 +138,6 @@ func (rr *XMLRenderer) ActionFailed(a *recipe.Action, err error) {
 func (rr *XMLRenderer) ActionDone(a *recipe.Action, isLast bool) {
 	rr.data.WriteString("          <status failed=\"false\"></status>\n")
 	rr.data.WriteString("        </action>\n")
-
-	if isLast {
-		rr.data.WriteString("      </actions>\n")
-		rr.data.WriteString("      <status failed=\"false\"></status>\n")
-		rr.data.WriteString("    </command>\n")
-	}
 }
 
 // Result prints info about test results
