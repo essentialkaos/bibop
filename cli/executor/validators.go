@@ -210,7 +210,7 @@ func getDynamicVars(a *recipe.Action) []string {
 }
 
 // convertSubmatchToErrors convert slice with submatch data to error slice
-func convertSubmatchToErrors(knownVars []string, data [][]string, line uint16) []error {
+func convertSubmatchToErrors(knownVars []string, data [][]string, line int) []error {
 	var errs []error
 
 	for _, match := range data {

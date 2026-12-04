@@ -89,10 +89,10 @@ func (rr *TerminalRenderer) CommandFailed(c *recipe.Command, err error) {
 	fmtc.Printfn("  {r}%v{!}", err)
 }
 
-// CommandFailed prints info about executed command
+// CommandDone prints info about executed command
 func (rr *TerminalRenderer) CommandDone(c *recipe.Command, isLast bool) {}
 
-// ActionInProgress prints info about action in progress
+// ActionStarted prints info about action in progress
 func (rr *TerminalRenderer) ActionStarted(a *recipe.Action) {
 	if isCI {
 		return

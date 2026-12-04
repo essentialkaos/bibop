@@ -27,7 +27,7 @@ type Renderer interface {
 	// CommandFailed prints info about failed command
 	CommandFailed(c *recipe.Command, err error)
 
-	// CommandFailed prints info about executed command
+	// CommandDone prints info about executed command
 	CommandDone(c *recipe.Command, isLast bool)
 
 	// ActionStarted prints info about action in progress

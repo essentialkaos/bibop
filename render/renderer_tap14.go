@@ -77,7 +77,7 @@ func (rr *TAP14Renderer) CommandFailed(c *recipe.Command, err error) {
 	fmt.Printf("not ok %d - %s\n", c.Index()+1, rr.getCommandInfo(c))
 }
 
-// CommandFailed prints info about executed command
+// CommandDone prints info about executed command
 func (rr *TAP14Renderer) CommandDone(c *recipe.Command, isLast bool) {
 	if rr.commandFailed {
 		fmt.Printf("not ok %d - %s\n", c.Index()+1, rr.getCommandInfo(c))
@@ -86,7 +86,7 @@ func (rr *TAP14Renderer) CommandDone(c *recipe.Command, isLast bool) {
 	}
 }
 
-// ActionInProgress prints info about action in progress
+// ActionStarted prints info about action in progress
 func (rr *TAP14Renderer) ActionStarted(a *recipe.Action) {}
 
 // ActionFailed prints info about failed action

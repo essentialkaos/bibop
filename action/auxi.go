@@ -62,6 +62,7 @@ func (c *OutputContainer) Write(data []byte) {
 	if dataLen >= c.size {
 		c.buf.Reset()
 		data = data[len(data)-c.size:]
+		dataLen = len(data)
 	}
 
 	if c.buf.Len()+dataLen > c.size {

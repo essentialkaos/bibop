@@ -30,7 +30,7 @@ func (rr *QuietRenderer) CommandSkipped(c *recipe.Command, isLast bool) {}
 // CommandFailed prints info about failed command
 func (rr *QuietRenderer) CommandFailed(c *recipe.Command, err error) {}
 
-// CommandFailed prints info about executed command
+// CommandDone prints info about executed command
 func (rr *QuietRenderer) CommandDone(c *recipe.Command, isLast bool) {}
 
 // ActionStarted prints info about action in progress
