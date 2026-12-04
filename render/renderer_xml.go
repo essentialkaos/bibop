@@ -55,40 +55,15 @@ func (rr *XMLRenderer) Start(r *recipe.Recipe) {
 
 // CommandStarted prints info about started command
 func (rr *XMLRenderer) CommandStarted(c *recipe.Command) {
-	rr.data.WriteString("    <command")
-
-	if c.User != "" {
-		rr.data.WriteString(fmt.Sprintf(" user=%q", rr.xmlEscape(c.User)))
-	}
-
-	if c.Tag != "" {
-		rr.data.WriteString(fmt.Sprintf(" tag=%q", rr.xmlEscape(c.Tag)))
-	}
-
-	rr.data.WriteString(">\n")
-
-	rr.data.WriteString(fmt.Sprintf("      <cmdline>%s</cmdline>\n", rr.xmlEscape(c.GetCmdline())))
-	rr.data.WriteString(fmt.Sprintf("      <description>%s</description>\n", rr.xmlEscape(c.Description)))
-
-	if len(c.Env) != 0 {
-		rr.data.WriteString("      <environment>\n")
-
-		for _, variable := range c.Env {
-			rr.data.WriteString(fmt.Sprintf(
-				"        <variable name=%q value=%q />\n",
-				rr.xmlEscape(strutil.ReadField(variable, 0, false, '=')),
-				rr.xmlEscape(strutil.ReadField(variable, 1, false, '=')),
-			))
-		}
-
-		rr.data.WriteString("      </environment>\n")
-	}
-
+	rr.writeCommandHeader(c, false)
 	rr.data.WriteString("      <actions>\n")
 }
 
 // CommandSkipped prints info about skipped command
-func (rr *XMLRenderer) CommandSkipped(c *recipe.Command, isLast bool) {}
+func (rr *XMLRenderer) CommandSkipped(c *recipe.Command, isLast bool) {
+	rr.writeCommandHeader(c, true)
+	rr.data.WriteString("    </command>\n")
+}
 
 // CommandFailed prints info about failed command
 func (rr *XMLRenderer) CommandFailed(c *recipe.Command, err error) {
@@ -153,6 +128,42 @@ func (rr *XMLRenderer) Result(passes, fails, skips int) {
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
+
+// writeCommandHeader prints opening command tag and its info
+func (rr *XMLRenderer) writeCommandHeader(c *recipe.Command, isSkipped bool) {
+	rr.data.WriteString("    <command")
+
+	if isSkipped {
+		rr.data.WriteString(" skipped=\"true\"")
+	}
+
+	if c.User != "" {
+		rr.data.WriteString(fmt.Sprintf(" user=%q", rr.xmlEscape(c.User)))
+	}
+
+	if c.Tag != "" {
+		rr.data.WriteString(fmt.Sprintf(" tag=%q", rr.xmlEscape(c.Tag)))
+	}
+
+	rr.data.WriteString(">\n")
+
+	rr.data.WriteString(fmt.Sprintf("      <cmdline>%s</cmdline>\n", rr.xmlEscape(c.GetCmdline())))
+	rr.data.WriteString(fmt.Sprintf("      <description>%s</description>\n", rr.xmlEscape(c.Description)))
+
+	if len(c.Env) != 0 {
+		rr.data.WriteString("      <environment>\n")
+
+		for _, variable := range c.Env {
+			rr.data.WriteString(fmt.Sprintf(
+				"        <variable name=%q value=%q />\n",
+				rr.xmlEscape(strutil.ReadField(variable, 0, false, '=')),
+				rr.xmlEscape(strutil.ReadField(variable, 1, false, '=')),
+			))
+		}
+
+		rr.data.WriteString("      </environment>\n")
+	}
+}
 
 // xmlEscape escapes XML element text and attribute values
 func (rr *XMLRenderer) xmlEscape(data string) string {

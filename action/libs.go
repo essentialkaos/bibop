@@ -353,7 +353,7 @@ func isLibLoaded(glob string) (bool, error) {
 
 // isLibPkgConfigValid checks if library package config is loaded and valid
 func isLibPkgConfigValid(lib string) bool {
-	return exec.Command("pkg-config", "--exists", lib).Run() == nil
+	return exec.Command("pkg-config", "--exists", "--", lib).Run() == nil
 }
 
 // isELFHasTag returns true if elf file contains given tag
@@ -383,7 +383,7 @@ func isELFHasTag(file, tag, glob string) (bool, error) {
 func extractELFTags(file, tag string) ([]string, error) {
 	var result []string
 
-	cmd := exec.Command("readelf", "-d", file)
+	cmd := exec.Command("readelf", "-d", "--", file)
 	output, err := cmd.Output()
 
 	if err != nil {
@@ -415,7 +415,7 @@ func extractELFTags(file, tag string) ([]string, error) {
 func extractSOExports(file string) ([]string, error) {
 	var result []string
 
-	cmd := exec.Command("nm", "--dynamic", "--defined-only", file)
+	cmd := exec.Command("nm", "--dynamic", "--defined-only", "--", file)
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {
