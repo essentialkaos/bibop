@@ -67,7 +67,7 @@ func (rr *TAP14Renderer) CommandFailed(c *recipe.Command, err error) {
 			"    not ok %d - %s %s\n",
 			a.Index()+1,
 			rr.formatActionName(a),
-			rr.formatActionArgs(a),
+			formatTAPActionArgs(a),
 		)
 		fmt.Print("      ---\n")
 		fmt.Printf("      message: 'Command failed to start: %s'\n", escapeYAML(err.Error()))
@@ -95,7 +95,7 @@ func (rr *TAP14Renderer) ActionFailed(a *recipe.Action, err error) {
 		"    not ok %d - %s %s\n",
 		a.Index()+1,
 		rr.formatActionName(a),
-		rr.formatActionArgs(a),
+		formatTAPActionArgs(a),
 	)
 	fmt.Print("      ---\n")
 	fmt.Printf("      message: '%s'\n", escapeYAML(err.Error()))
@@ -106,7 +106,7 @@ func (rr *TAP14Renderer) ActionFailed(a *recipe.Action, err error) {
 			"    ok %d - %s %s # SKIP not executed\n",
 			ra.Index()+1,
 			rr.formatActionName(ra),
-			rr.formatActionArgs(ra),
+			formatTAPActionArgs(ra),
 		)
 	}
 
@@ -121,7 +121,7 @@ func (rr *TAP14Renderer) ActionDone(a *recipe.Action, isLast bool) {
 		"    ok %d - %s %s\n",
 		a.Index()+1,
 		rr.formatActionName(a),
-		rr.formatActionArgs(a),
+		formatTAPActionArgs(a),
 	)
 }
 
@@ -172,25 +172,4 @@ func (rr *TAP14Renderer) formatActionName(a *recipe.Action) string {
 	}
 
 	return a.Name
-}
-
-// formatActionArgs format command arguments and return it as string
-func (rr *TAP14Renderer) formatActionArgs(a *recipe.Action) string {
-	var result string
-
-	for index := range a.Arguments {
-		arg, _ := a.GetS(index)
-
-		if strings.Contains(arg, " ") {
-			result += "\"" + arg + "\""
-		} else {
-			result += arg
-		}
-
-		if index+1 != len(a.Arguments) {
-			result += " "
-		}
-	}
-
-	return result
 }

@@ -63,7 +63,7 @@ func (rr *TAP13Renderer) CommandSkipped(c *recipe.Command, isLast bool) {
 			"ok %d - %s %s # SKIP\n",
 			rr.index,
 			rr.formatActionName(a),
-			rr.formatActionArgs(a),
+			formatTAPActionArgs(a),
 		)
 
 		rr.index++
@@ -92,7 +92,7 @@ func (rr *TAP13Renderer) ActionFailed(a *recipe.Action, err error) {
 		"not ok %d - %s %s\n",
 		rr.index,
 		rr.formatActionName(a),
-		rr.formatActionArgs(a),
+		formatTAPActionArgs(a),
 	)
 	fmt.Print("  ---\n")
 	fmt.Printf("  message: '%s'\n", escapeYAML(err.Error()))
@@ -112,7 +112,7 @@ func (rr *TAP13Renderer) ActionDone(a *recipe.Action, isLast bool) {
 		"ok %d - %s %s\n",
 		rr.index,
 		rr.formatActionName(a),
-		rr.formatActionArgs(a),
+		formatTAPActionArgs(a),
 	)
 
 	rr.index++
@@ -177,25 +177,4 @@ func (rr *TAP13Renderer) formatActionName(a *recipe.Action) string {
 	}
 
 	return a.Name
-}
-
-// formatActionArgs format command arguments and return it as string
-func (rr *TAP13Renderer) formatActionArgs(a *recipe.Action) string {
-	var result string
-
-	for index := range a.Arguments {
-		arg, _ := a.GetS(index)
-
-		if strings.Contains(arg, " ") {
-			result += "\"" + arg + "\""
-		} else {
-			result += arg
-		}
-
-		if index+1 != len(a.Arguments) {
-			result += " "
-		}
-	}
-
-	return result
 }

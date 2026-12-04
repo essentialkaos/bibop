@@ -24,6 +24,31 @@ func escapeYAML(text string) string {
 	return text
 }
 
+// formatTAPActionArgs formats command arguments for a single-line TAP test point.
+// Newlines are escaped, so an argument value can't break the test line
+func formatTAPActionArgs(a *recipe.Action) string {
+	var result string
+
+	for index := range a.Arguments {
+		arg, _ := a.GetS(index)
+
+		arg = strings.ReplaceAll(arg, "\n", `\n`)
+		arg = strings.ReplaceAll(arg, "\r", `\r`)
+
+		if strings.Contains(arg, " ") {
+			result += "\"" + arg + "\""
+		} else {
+			result += arg
+		}
+
+		if index+1 != len(a.Arguments) {
+			result += " "
+		}
+	}
+
+	return result
+}
+
 // remainingActions returns actions after given one
 func remainingActions(a *recipe.Action) []*recipe.Action {
 	if a == nil || a.Command == nil {
