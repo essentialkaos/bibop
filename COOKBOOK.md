@@ -122,7 +122,8 @@ Every action or variable can have values with next types:
 * Boolean (`true`/`false` _or_ `yes`/`no`)
 * File mode (_integer with leading zero_)
 
-▲ _To avoid splitting strings with whitespaces, value can be wrapped by double quotes:_
+> [!TIP]
+> To avoid splitting strings with whitespaces, value can be wrapped by double quotes:
 
 ```yang
 command "echo 'My message'" "Simple echo command"
@@ -130,7 +131,8 @@ command "echo 'My message'" "Simple echo command"
   exit 0
 ```
 
-▲ _If value contains double quotes, it must be wrapped by singular quotes:_
+> [!TIP]
+> If value contains double quotes, it must be wrapped by singular quotes:
 
 ```yang
 command "myapp john" "Check user"
@@ -439,7 +441,8 @@ command "go build {app_name}.go" "Build application"
 
 Action do or check something after executing command.
 
-▲ _All actions must have prefix (two spaces or horizontal tab) and follow command token._
+> [!IMPORTANT]
+> All actions must have prefix (two spaces or horizontal tab) and follow command token.
 
 #### Common
 
@@ -495,7 +498,8 @@ command "echo 'ABCD'" "Simple echo command"
 
 Creates a file from a template. If file already exists, it will be rewritten with the same UID, GID and mode.
 
-▲ _Note that 'template' action will not automatically backup the destination file if it already exists (use `backup` and `backup-restore` actions to preserve the original file). Also, the created file will remain after tests execution if it was created outside the working directory._
+> [!WARNING]
+> The `template` action will not automatically backup the destination file if it already exists (use `backup` and `backup-restore` actions to preserve the original file). Also, the created file will remain after tests execution if it was created outside the working directory.
 
 You can use the following methods in your templates:
 
@@ -713,9 +717,11 @@ command "echo 'ABCD'" "Simple echo command"
 
 Changes current directory to given path.
 
-▲ _Be aware that if you don't set `lock-workdir` to `no` for every command we will set current directory to working directory defined through CLI option._
+> [!NOTE]
+> Be aware that if you don't set `lock-workdir` to `no` for every command we will set current directory to working directory defined through CLI option.
 
-▲ _The target path must be inside the working directory. Use `unsafe-actions yes` to change to a directory outside of it._
+> [!WARNING]
+> The target path must be inside the working directory. Use `unsafe-actions yes` to change to a directory outside of it.
 
 **Syntax:** `chdir <path>`
 
@@ -1118,7 +1124,8 @@ command "-" "Create directory for application data"
 
 Removes file or directory.
 
-▲ _Deleting files created due to the test in working dir is not required. `bibop` automatically deletes all files created due test process._
+> [!NOTE]
+> Deleting files created due to the test in working dir is not required. `bibop` automatically deletes all files created due test process.
 
 **Syntax:** `remove <target>`
 
@@ -1306,7 +1313,8 @@ Waits for PID file.
 
 **Negative form:** Yes
 
-▲ _Note that the negative form returns success as soon as the PID file does not exist, without waiting for the whole timeout._
+> [!NOTE]
+> The negative form returns success as soon as the PID file does not exist, without waiting for the whole timeout.
 
 **Examples:**
 
@@ -1335,7 +1343,8 @@ Waits for file/directory.
 
 **Negative form:** Yes
 
-▲ _Note that the negative form returns success as soon as the file does not exist, without waiting for the whole timeout._
+> [!NOTE]
+> The negative form returns success as soon as the file does not exist, without waiting for the whole timeout.
 
 **Examples:**
 
@@ -1870,7 +1879,8 @@ Makes HTTP request and allows to check JSON value.
 
 **Negative form:** Yes
 
-▲ _Note that unlike other `http-*` actions, `http-json` does not support a request payload._
+> [!NOTE]
+> Unlike other `http-*` actions, `http-json` does not support a request payload.
 
 **Example:**
 
@@ -2091,7 +2101,8 @@ command "-" "Check library soname"
 
 Checks if shared library exported a [symbol](https://www.gnu.org/software/gnulib/manual/html_node/Exported-Symbols-of-Shared-Libraries.html).
 
-▲ _You can use script [`bibop-so-exported`](scripts/bibop-so-exported) for generating these tests._
+> [!TIP]
+> You can use script [`bibop-so-exported`](scripts/bibop-so-exported) for generating these tests.
 
 **Syntax:** `lib-exported <lib> <symbol>`
 
