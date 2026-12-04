@@ -12,8 +12,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
+	"sync"
 	"syscall"
 	"time"
 
@@ -39,6 +41,9 @@ import (
 
 const MAX_STORAGE_SIZE = 8 * 1024 * 1024 // 8 MB
 
+// INTERRUPT_GRACE_PERIOD is time to wait for child processes to stop before force kill
+const INTERRUPT_GRACE_PERIOD = 500 * time.Millisecond
+
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // Executor is executor struct
@@ -50,6 +55,9 @@ type Executor struct {
 	skipped    int             // Number of skipped commands
 	logger     *log.Logger     // Pointer to logger
 	wrkDirObjs map[string]bool // Map with working dir objects
+
+	mu    sync.Mutex // Mutex for process groups
+	pgids []int      // Process groups of started commands
 }
 
 // ExecutorConfig contains executor configuration
@@ -209,6 +217,29 @@ func (e *Executor) Run(rr render.Renderer, r *recipe.Recipe, tags []string) (boo
 
 	e.wrkDirObjs = getWorkingDirObjects(r.Dir)
 
+	sigChan := make(chan os.Signal, 1)
+	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+
+	defer func() {
+		signal.Stop(sigChan)
+		close(sigChan)
+	}()
+
+	go func() {
+		_, ok := <-sigChan
+
+		if !ok {
+			return
+		}
+
+		e.killProcessGroups()
+
+		cleanTempData()
+		cleanupWorkingDir(e, r.Dir)
+
+		os.Exit(130)
+	}()
+
 	applyRecipeOptions(e, rr, r)
 	processRecipe(e, rr, r, tags)
 
@@ -221,6 +252,38 @@ func (e *Executor) Run(rr render.Renderer, r *recipe.Recipe, tags []string) (boo
 	}
 
 	return e.fails == 0, nil
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// addProcessGroup remembers process group of started command
+func (e *Executor) addProcessGroup(pgid int) {
+	if pgid <= 0 {
+		return
+	}
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.pgids = append(e.pgids, pgid)
+}
+
+// killProcessGroups terminates all started commands (with grace period before SIGKILL)
+func (e *Executor) killProcessGroups() {
+	e.mu.Lock()
+	pgids := e.pgids
+	e.pgids = nil
+	e.mu.Unlock()
+
+	for _, pgid := range pgids {
+		syscall.Kill(-pgid, syscall.SIGTERM) //nolint:errcheck
+	}
+
+	time.Sleep(INTERRUPT_GRACE_PERIOD)
+
+	for _, pgid := range pgids {
+		syscall.Kill(-pgid, syscall.SIGKILL) //nolint:errcheck
+	}
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
@@ -321,6 +384,8 @@ func runCommand(e *Executor, rr render.Renderer, c *recipe.Command) bool {
 
 			return false
 		}
+
+		e.addProcessGroup(cmdEnv.cmd.Process.Pid)
 	}
 
 	for index, action := range c.Actions {
