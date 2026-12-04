@@ -201,7 +201,9 @@ func resolvePath(path string) string {
 	rest := []string{}
 
 	for {
-		if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		resolved, err := filepath.EvalSymlinks(path)
+
+		if err == nil {
 			parts := append([]string{resolved}, rest...)
 			return filepath.Join(parts...)
 		}

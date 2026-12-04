@@ -104,7 +104,9 @@ func parseRecipeData(file string, reader io.Reader) (*recipe.Recipe, error) {
 		}
 	}
 
-	if err := scanner.Err(); err != nil {
+	err := scanner.Err()
+
+	if err != nil {
 		return nil, fmt.Errorf("parsing error in line %d: %w", lineNum+1, err)
 	}
 

@@ -1299,6 +1299,8 @@ Waits for PID file.
 
 **Negative form:** Yes
 
+▲ _Note that the negative form returns success as soon as the PID file does not exist, without waiting for the whole timeout._
+
 **Examples:**
 
 ```yang
@@ -1325,6 +1327,8 @@ Waits for file/directory.
 * `timeout` - Timeout in seconds (_Float_) [Optional | 60 seconds]
 
 **Negative form:** Yes
+
+▲ _Note that the negative form returns success as soon as the file does not exist, without waiting for the whole timeout._
 
 **Examples:**
 
@@ -1855,6 +1859,8 @@ Makes HTTP request and allows to check JSON value.
 * `value` - Value for check (_String_)
 
 **Negative form:** Yes
+
+▲ _Note that unlike other `http-*` actions, `http-json` does not support a request payload._
 
 **Example:**
 

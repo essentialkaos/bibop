@@ -401,7 +401,11 @@ func runCommand(e *Executor, rr render.Renderer, c *recipe.Command) bool {
 		}
 
 		if err != nil {
-			if !e.config.Quiet && cmdEnv != nil && !cmdEnv.output.IsEmpty() {
+			_, isTerminal := rr.(*render.TerminalRenderer)
+
+			// Print debug panel only for terminal output, so it can't corrupt
+			// machine-readable output (json/xml/tap)
+			if isTerminal && !e.config.Quiet && cmdEnv != nil && !cmdEnv.output.IsEmpty() {
 				fmtc.NewLine()
 				panel.Panel(
 					"☴ OUTPUT", "{y}",
