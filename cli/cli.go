@@ -45,7 +45,7 @@ import (
 // Application info
 const (
 	APP  = "bibop"
-	VER  = "8.3.1"
+	VER  = "8.4.0"
 	DESC = "Utility for testing command-line tools"
 )
 
