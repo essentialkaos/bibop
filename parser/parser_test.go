@@ -8,6 +8,9 @@ package parser
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"errors"
+	"strconv"
+	"strings"
 	"testing"
 
 	. "github.com/essentialkaos/check"
@@ -174,4 +177,37 @@ func (s *ParseSuite) TestAux(c *C) {
 	c.Assert(err, NotNil)
 
 	c.Assert(extractTag("command: \"asd\""), Equals, "")
+}
+
+func (s *ParseSuite) TestScannerLimit(c *C) {
+	// the scanner limit counts the newline, so a line content of MAX_LINE_SIZE-1
+	// is the largest that parses, and MAX_LINE_SIZE is the smallest that fails
+	head := "command \"echo x\" \"d\"\n"
+	indent := "    output-contains "
+
+	makeLine := func(contentLen int) string {
+		return head + indent + strings.Repeat("a", contentLen-len(indent)) + "\n"
+	}
+
+	recipe, err := parseRecipeData("test.recipe", strings.NewReader(makeLine(MAX_LINE_SIZE-1)))
+
+	c.Assert(err, IsNil)
+	c.Assert(recipe, NotNil)
+
+	// a line one byte over the limit must fail loudly, not truncate silently
+	recipe, err = parseRecipeData("test.recipe", strings.NewReader(makeLine(MAX_LINE_SIZE)))
+
+	c.Assert(err, NotNil)
+	c.Assert(recipe, IsNil)
+	c.Assert(err, ErrorMatches, `.*token too long.*`)
+}
+
+func (s *ParseSuite) TestFloatOptionErrorChain(c *C) {
+	_, err := getOptionFloatValue("delay", "abcd")
+
+	c.Assert(err, NotNil)
+	c.Assert(err, ErrorMatches, `.*is not allowed as value for delay.*`)
+
+	// the underlying strconv error must be reachable through the %w wrap
+	c.Assert(errors.As(err, new(*strconv.NumError)), Equals, true)
 }

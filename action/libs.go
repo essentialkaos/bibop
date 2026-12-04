@@ -358,6 +358,12 @@ func isLibPkgConfigValid(lib string) bool {
 
 // isELFHasTag returns true if elf file contains given tag
 func isELFHasTag(file, tag, glob string) (bool, error) {
+	_, err := filepath.Match(glob, "")
+
+	if err != nil {
+		return false, fmt.Errorf("Invalid glob pattern %q: %v", glob, err)
+	}
+
 	tags, err := extractELFTags(file, tag)
 
 	if err != nil {
@@ -365,11 +371,7 @@ func isELFHasTag(file, tag, glob string) (bool, error) {
 	}
 
 	for _, tag := range tags {
-		match, err := filepath.Match(glob, tag)
-
-		if err != nil {
-			return false, fmt.Errorf("Invalid glob pattern %q: %v", glob, err)
-		}
+		match, _ := filepath.Match(glob, tag)
 
 		if match {
 			return true, nil

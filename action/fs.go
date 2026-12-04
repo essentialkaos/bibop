@@ -121,9 +121,9 @@ func Owner(action *recipe.Action) error {
 	}
 
 	switch {
-	case !action.Negative && user.Name != userName:
+	case userName != "" && !action.Negative && user.Name != userName:
 		return fmt.Errorf("Object %s has invalid owner (%s ≠ %s)", target, user.Name, userName)
-	case action.Negative && user.Name == userName:
+	case userName != "" && action.Negative && user.Name == userName:
 		return fmt.Errorf("Object %s has invalid owner (%s)", target, user.Name)
 	case groupName != "" && !action.Negative && group.Name != groupName:
 		return fmt.Errorf("Object %s has invalid owner group (%s ≠ %s)", target, group.Name, groupName)
@@ -166,13 +166,13 @@ func Link(action *recipe.Action) error {
 		return err
 	}
 
-	linkTarget, err := resolveRealPath(link)
+	linkTarget, err := resolvePath(link)
 
 	if err != nil {
 		return err
 	}
 
-	targetPath, err := resolveRealPath(target)
+	targetPath, err := resolvePath(target)
 
 	if err != nil {
 		return err
@@ -621,10 +621,6 @@ func Remove(action *recipe.Action) error {
 		return err
 	}
 
-	if target == "." || target == action.Command.Recipe.Dir {
-		return fmt.Errorf("Can't remove working dir itself")
-	}
-
 	isSafePath, err := checkPathSafety(action.Command.Recipe, target)
 
 	if err != nil {
@@ -633,6 +629,22 @@ func Remove(action *recipe.Action) error {
 
 	if !isSafePath {
 		return fmt.Errorf("Path %q is unsafe", target)
+	}
+
+	resolvedTarget, err := resolvePath(target)
+
+	if err != nil {
+		return err
+	}
+
+	resolvedDir, err := resolvePath(action.Command.Recipe.Dir)
+
+	if err != nil {
+		return err
+	}
+
+	if resolvedTarget == resolvedDir {
+		return fmt.Errorf("Can't remove working dir itself")
 	}
 
 	err = os.RemoveAll(target)
@@ -660,6 +672,22 @@ func Cleanup(action *recipe.Action) error {
 
 	if !isSafePath {
 		return fmt.Errorf("Path %q is unsafe", target)
+	}
+
+	resolvedTarget, err := resolvePath(target)
+
+	if err != nil {
+		return err
+	}
+
+	resolvedDir, err := resolvePath(action.Command.Recipe.Dir)
+
+	if err != nil {
+		return err
+	}
+
+	if resolvedTarget == resolvedDir {
+		return fmt.Errorf("Can't clean up working dir itself")
 	}
 
 	if !fsutil.IsDir(target) {

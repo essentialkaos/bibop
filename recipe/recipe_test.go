@@ -442,4 +442,19 @@ func (s *RecipeSuite) TestNesting(c *C) {
 	c.Assert(len(c1.Description) < 8192, Equals, true)
 }
 
+func (s *RecipeSuite) TestGroupLimit(c *C) {
+	// 255 groups (IDs 0..254) are allowed, the 256th must be rejected
+	r := NewRecipe("/home/user/test.recipe")
+
+	for i := 0; i < int(MAX_GROUP_ID); i++ {
+		err := r.AddCommand(NewCommand([]string{"echo test"}, 0), "", false)
+		c.Assert(err, IsNil)
+	}
+
+	err := r.AddCommand(NewCommand([]string{"echo test"}, 0), "", false)
+
+	c.Assert(err, NotNil)
+	c.Assert(err, ErrorMatches, ".*too many command groups.*")
+}
+
 // ////////////////////////////////////////////////////////////////////////////////// //

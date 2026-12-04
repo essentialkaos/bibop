@@ -20,6 +20,7 @@ func escapeYAML(text string) string {
 	text = strings.ReplaceAll(text, `'`, `''`)
 	text = strings.ReplaceAll(text, "\n", " ")
 	text = strings.ReplaceAll(text, "\r", " ")
+	text = strings.ReplaceAll(text, "\t", " ")
 
 	return text
 }
@@ -34,8 +35,10 @@ func formatTAPActionArgs(a *recipe.Action) string {
 
 		arg = strings.ReplaceAll(arg, "\n", `\n`)
 		arg = strings.ReplaceAll(arg, "\r", `\r`)
+		arg = strings.ReplaceAll(arg, "\t", `\t`)
 
 		if strings.Contains(arg, " ") {
+			arg = strings.ReplaceAll(arg, `"`, `\"`)
 			result += "\"" + arg + "\""
 		} else {
 			result += arg

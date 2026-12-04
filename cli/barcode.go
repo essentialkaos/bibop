@@ -62,6 +62,7 @@ func getPackagesInfo(pkgs []string) ([]byte, error) {
 func getRPMPackagesInfo(pkgs []string) ([]byte, error) {
 	cmd := exec.Command("rpm", "-q", "--qf", "%{pkgid}\n")
 	cmd.Env = []string{"LC_ALL=C"}
+	cmd.Args = append(cmd.Args, "--")
 	cmd.Args = append(cmd.Args, pkgs...)
 
 	output, err := cmd.Output()

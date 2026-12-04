@@ -251,6 +251,10 @@ func process(file string) {
 		printErrorAndExit(err.Error())
 	}
 
+	if absFile, err := filepath.Abs(file); err == nil {
+		r.File = absFile
+	}
+
 	if options.Has(OPT_DIR) {
 		r.Dir, _ = filepath.Abs(options.GetS(OPT_DIR))
 	} else {

@@ -10,6 +10,7 @@ package action
 import (
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -89,10 +90,10 @@ func BackupRestore(action *recipe.Action, tmpDir string) error {
 	// is fully in place
 	tmpFile := path + ".bibop-restore"
 
-	err = fsutil.CopyFile(backupFile, tmpFile)
+	err = restoreFile(backupFile, tmpFile)
 
 	if err != nil {
-		return fmt.Errorf("Can't copy backup file: %v", err)
+		return err
 	}
 
 	err = fsutil.CopyAttr(backupFile, tmpFile)
@@ -115,6 +116,51 @@ func BackupRestore(action *recipe.Action, tmpDir string) error {
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
+
+// restoreFile copies backup file to the temporary file, creating it exclusively
+// (so a symlink planted at the temp path can't redirect the write)
+func restoreFile(backupFile, tmpFile string) error {
+	_ = os.Remove(tmpFile)
+
+	src, err := os.Open(backupFile)
+
+	if err != nil {
+		return fmt.Errorf("Can't open backup file: %v", err)
+	}
+
+	defer src.Close()
+
+	fi, err := src.Stat()
+
+	if err != nil {
+		return fmt.Errorf("Can't get backup file info: %v", err)
+	}
+
+	dst, err := os.OpenFile(tmpFile, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fi.Mode().Perm())
+
+	if err != nil {
+		return fmt.Errorf("Can't create temporary file: %v", err)
+	}
+
+	_, err = io.Copy(dst, src)
+
+	if err != nil {
+		dst.Close()        //nolint:errcheck
+		os.Remove(tmpFile) //nolint:errcheck
+
+		return fmt.Errorf("Can't copy backup file: %v", err)
+	}
+
+	err = dst.Close()
+
+	if err != nil {
+		os.Remove(tmpFile) //nolint:errcheck
+
+		return fmt.Errorf("Can't close temporary file: %v", err)
+	}
+
+	return nil
+}
 
 // getBackupFile returns path to backup file for given path
 func getBackupFile(tmpDir, path string) string {

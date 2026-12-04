@@ -715,6 +715,8 @@ Changes current directory to given path.
 
 ▲ _Be aware that if you don't set `lock-workdir` to `no` for every command we will set current directory to working directory defined through CLI option._
 
+▲ _The target path must be inside the working directory. Use `unsafe-actions yes` to change to a directory outside of it._
+
 **Syntax:** `chdir <path>`
 
 **Arguments:**
@@ -765,8 +767,7 @@ Checks file or directory owner.
 **Arguments:**
 
 * `path` - Path to file or directory (_String_)
-* `user` - User name (_String_)
-* `group` - Group name (_String_, optional)
+* `user` - User name and optional group name, colon-separated (e.g. `john`, `john:staff`, `:staff`) (_String_)
 
 **Negative form:** Yes
 
@@ -1168,8 +1169,7 @@ Changes file or directory owner.
 **Arguments:**
 
 * `path` - Path to file or directory (_String_)
-* `user` - User name (_String_)
-* `group` - Group name (_String_, optional)
+* `user` - User name and optional group name, colon-separated (e.g. `john`, `john:staff`, `:staff`) (_String_)
 
 **Negative form:** No
 
@@ -1622,7 +1622,7 @@ command "-" "Check user login shell"
 
 Checks if user has some home directory.
 
-**Syntax:** `user-shell <username> <home-dir>`
+**Syntax:** `user-home <username> <home-dir>`
 
 **Arguments:**
 

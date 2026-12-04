@@ -35,7 +35,7 @@ func (rr *XMLRenderer) Start(r *recipe.Recipe) {
 	rr.start = time.Now()
 
 	rr.data.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n")
-	rr.data.WriteString(fmt.Sprintf("<!-- bibop %s | recipe report -->\n", rr.xmlEscape(rr.Version)))
+	rr.data.WriteString(fmt.Sprintf("<!-- bibop %s | recipe report -->\n", xmlComment(rr.Version)))
 	rr.data.WriteString("<report>\n")
 
 	recipeFile, _ := filepath.Abs(r.File)
@@ -163,6 +163,19 @@ func (rr *XMLRenderer) writeCommandHeader(c *recipe.Command, isSkipped bool) {
 
 		rr.data.WriteString("      </environment>\n")
 	}
+}
+
+// xmlComment sanitizes value for use in XML comment
+func xmlComment(data string) string {
+	for strings.Contains(data, "--") {
+		data = strings.ReplaceAll(data, "--", "- -")
+	}
+
+	if strings.HasSuffix(data, "-") {
+		data += " "
+	}
+
+	return data
 }
 
 // xmlEscape escapes XML element text and attribute values

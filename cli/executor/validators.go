@@ -228,6 +228,7 @@ func convertSubmatchToErrors(knownVars []string, data [][]string, line int) []er
 func checkRPMPackages(pkgs []string) []error {
 	cmd := exec.Command("rpm", "-q", "--queryformat", "%{name}\n")
 	cmd.Env = []string{"LC_ALL=C"}
+	cmd.Args = append(cmd.Args, "--")
 	cmd.Args = append(cmd.Args, pkgs...)
 
 	output, err := cmd.Output()
@@ -256,19 +257,24 @@ func checkDEBPackages(pkgs []string) []error {
 	cmd.Env = []string{"LC_ALL=C"}
 	cmd.Args = append(cmd.Args, pkgs...)
 
-	output, err := cmd.Output()
-
-	if err != nil && len(output) == 0 {
-		return []error{fmt.Errorf("Can't check DEB packages: %v", err)}
-	}
+	// dpkg-query prints "no packages found matching X" for missing packages, so
+	// capture both streams to be sure nothing is missed
+	output, err := cmd.CombinedOutput()
 
 	var errs []error
 
 	for _, pkgInfo := range strings.Split(string(output), "\n") {
 		if strings.Contains(pkgInfo, "no packages found") {
-			pkgName := strutil.Exclude(pkgInfo, "dpkg-query: no packages found matching ")
+			pkgName := strutil.Exclude(pkgInfo, "dpkg-query: ")
+			pkgName = strutil.Exclude(pkgName, "no packages found matching ")
 			errs = append(errs, fmt.Errorf("Package %s is not installed", pkgName))
 		}
+	}
+
+	// If the command failed but we didn't get a clear "not installed" answer,
+	// report the tool failure instead of silently passing
+	if err != nil && len(errs) == 0 {
+		return []error{fmt.Errorf("Can't check DEB packages: %v", err)}
 	}
 
 	return errs

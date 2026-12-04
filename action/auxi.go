@@ -34,6 +34,9 @@ type OutputContainer struct {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
+// MAX_SYMLINK_DEPTH is maximum number of symlink levels to resolve
+const MAX_SYMLINK_DEPTH = 40
+
 // escapeCharRegex is regexp for searching escape characters
 var escapeCharRegex = regexp.MustCompile("[\u001B\u009B][[\\]()#;?]*(?:(?:(?:[a-zA-Z\\d]*(?:;[a-zA-Z\\d]*)*)?\u0007)|(?:(?:\\d{1,4}(?:;\\d{0,4})*)?[\\dA-PRZcf-ntqry=><~]))")
 
@@ -175,76 +178,90 @@ func checkPathSafety(r *recipe.Recipe, path string) (bool, error) {
 		return true, nil
 	}
 
-	targetPath, err := filepath.Abs(path)
+	targetPath, err := resolvePath(path)
 
 	if err != nil {
-		return false, fmt.Errorf("Can't get absolute path of %q: %w", path, err)
+		return false, err
 	}
 
-	workingDir, err := filepath.Abs(r.Dir)
+	workingDir, err := resolvePath(r.Dir)
 
 	if err != nil {
-		return false, fmt.Errorf("Can't get absolute path of working dir: %w", err)
+		return false, err
 	}
-
-	targetPath = resolvePath(targetPath)
-	workingDir = resolvePath(workingDir)
 
 	return isInsideDir(workingDir, targetPath), nil
 }
 
-// resolvePath resolves symlinks in path; for a non-existent leaf (a file yet to be
-// created) it resolves the deepest existing ancestor and re-attaches the rest
-func resolvePath(path string) string {
-	path = filepath.Clean(path)
+// resolvePath resolves all symlinks in path the same way the kernel does, without
+// failing for a non-existent trailing component. Path components are walked one
+// by one against the resolved prefix, so symlink targets are fully re-walked and
+// ".." is resolved against the resolved (physical) location, not lexically. It
+// returns an error (fail closed) if the symlink chain is too long
+func resolvePath(path string) (string, error) {
+	pending := strings.Split(absNoClean(path), string(filepath.Separator))
+	resolved := string(filepath.Separator)
 
-	rest := []string{}
+	links := 0
 
-	for {
-		resolved, err := filepath.EvalSymlinks(path)
+	for len(pending) != 0 {
+		part := pending[0]
+		pending = pending[1:]
 
-		if err == nil {
-			parts := append([]string{resolved}, rest...)
-			return filepath.Join(parts...)
+		switch part {
+		case "", ".":
+			continue
+		case "..":
+			resolved = filepath.Dir(resolved)
+			continue
 		}
 
-		parent := filepath.Dir(path)
+		next := filepath.Join(resolved, part)
 
-		if parent == path {
-			return filepath.Join(append([]string{path}, rest...)...)
+		fi, err := os.Lstat(next)
+
+		if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+			resolved = next
+			continue
 		}
 
-		rest = append([]string{filepath.Base(path)}, rest...)
-		path = parent
+		links++
+
+		if links > MAX_SYMLINK_DEPTH {
+			return "", fmt.Errorf("Too many levels of symbolic links in %q", path)
+		}
+
+		target, err := os.Readlink(next)
+
+		if err != nil {
+			resolved = next
+			continue
+		}
+
+		if filepath.IsAbs(target) {
+			resolved = string(filepath.Separator)
+		}
+
+		pending = append(strings.Split(target, string(filepath.Separator)), pending...)
 	}
+
+	return resolved, nil
 }
 
-// resolveRealPath returns absolute path with all symlinks resolved. For a broken
-// symlink it returns the stored target, so links to missing objects can be checked
-func resolveRealPath(path string) (string, error) {
-	absPath, err := filepath.Abs(path)
+// absNoClean makes path absolute without cleaning it, so ".." and symlink
+// components are preserved for later resolution
+func absNoClean(path string) string {
+	if filepath.IsAbs(path) {
+		return path
+	}
+
+	cwd, err := os.Getwd()
 
 	if err != nil {
-		return "", err
+		return path
 	}
 
-	resolved, err := filepath.EvalSymlinks(absPath)
-
-	if err == nil {
-		return resolved, nil
-	}
-
-	linkTarget, err := os.Readlink(absPath)
-
-	if err == nil {
-		if !filepath.IsAbs(linkTarget) {
-			linkTarget = filepath.Join(filepath.Dir(absPath), linkTarget)
-		}
-
-		return filepath.Clean(linkTarget), nil
-	}
-
-	return resolvePath(absPath), nil
+	return cwd + string(filepath.Separator) + path
 }
 
 // isInsideDir reports whether target is dir itself or lives under it
