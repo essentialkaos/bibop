@@ -279,10 +279,12 @@ func LibExported(action *recipe.Action) error {
 		return fmt.Errorf("Library file %s not found on the system", lib)
 	}
 
+	cacheKey := PROP_LIB_EXPORTED + ":" + libFile
+
 	var symbols []string
 
-	if command.Data.Has(PROP_LIB_EXPORTED) {
-		symbols = command.Data.Get(PROP_LIB_EXPORTED).([]string)
+	if command.Data.Has(cacheKey) {
+		symbols = command.Data.Get(cacheKey).([]string)
 	} else {
 		symbols, err = extractSOExports(libFile)
 
@@ -290,7 +292,7 @@ func LibExported(action *recipe.Action) error {
 			return err
 		}
 
-		command.Data.Set(PROP_LIB_EXPORTED, symbols)
+		command.Data.Set(cacheKey, symbols)
 	}
 
 	hasSymbol := slices.Contains(symbols, symbol)

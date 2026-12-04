@@ -34,6 +34,9 @@ type entity struct {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
+// MAX_LINE_SIZE is maximum length of recipe line
+const MAX_LINE_SIZE = 1024 * 1024
+
 // tagRegex is regexp for parsing command tag
 var tagRegex = regexp.MustCompile(`^\+?command:([a-zA-Z_0-9_-]+)`)
 
@@ -73,6 +76,7 @@ func parseRecipeData(file string, reader io.Reader) (*recipe.Recipe, error) {
 
 	result := recipe.NewRecipe(file)
 	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(make([]byte, 0, MAX_LINE_SIZE), MAX_LINE_SIZE)
 
 	for scanner.Scan() {
 		lineNum++
@@ -98,6 +102,10 @@ func parseRecipeData(file string, reader io.Reader) (*recipe.Recipe, error) {
 		if err != nil {
 			return nil, fmt.Errorf("parsing error in line %d: %v", lineNum, err)
 		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("parsing error in line %d: %v", lineNum+1, err)
 	}
 
 	result.Dir, _ = os.Getwd()
