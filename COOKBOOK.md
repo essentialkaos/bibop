@@ -107,7 +107,7 @@ In `bibop` recipe all comments must have `#` prefix.
 
 ```yang
 # Logs directory must be empty before tests
-command "-" "Check environment"
+command "-" "Check that logs directory is empty"
   empty-dir /var/log/my-app
 ```
 
@@ -276,7 +276,7 @@ Delay between commands.
 
 **Arguments:**
 
-* `delay` - Delay in seconds (_Float_)
+* `seconds` - Delay in seconds (_Float_)
 
 **Example:**
 
@@ -382,7 +382,7 @@ Also, there are some run-time variables:
 | Name | Description |
 |------|-------------|
 | `ENV:*` | Environment variable (_see example below_) |
-| `DATE:*` | Current date with given [format](https://pkg.go.dev/github.com/essentialkaos/ek/v12/timeutil#Format) (_see example below_) |
+| `DATE:*` | Current date with given [format](https://pkg.go.dev/github.com/essentialkaos/ek/v14/timeutil#Format) (_see example below_) |
 | `WORKDIR` | Path to working directory |
 | `TIMESTAMP` | Unix timestamp |
 | `HOSTNAME` | Hostname |
@@ -726,7 +726,7 @@ Changes current directory to given path.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Change current directory"
   chdir /var/log
   exist secure.log
 ```
@@ -749,7 +749,7 @@ Checks file or directory mode bits.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check file mode"
   mode /home/user/file.log 0644
   mode /home/user 4755
 ```
@@ -760,20 +760,20 @@ command "-" "Check environment"
 
 Checks file or directory owner.
 
-**Syntax:** `owner <path> <user>:<group>`
+**Syntax:** `owner <path> <user>[:<group>]`
 
 **Arguments:**
 
 * `path` - Path to file or directory (_String_)
 * `user` - User name (_String_)
-* `group` - Group name (_String_)
+* `group` - Group name (_String_, optional)
 
 **Negative form:** Yes
 
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check owner of config file"
   owner /home/john/file.log john
   owner /home/john/file1.log :sysadmins
   owner /home/john/file1.log john:sysadmins
@@ -796,7 +796,7 @@ Checks if file or directory exist.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that log file exists"
   exist /home/john/file.log
 ```
 
@@ -805,6 +805,8 @@ command "-" "Check environment"
 ##### `link`
 
 Checks if link points on given file or directory. Action follows all links until it finds a non-link object.
+
+Both arguments are compared with all symlinks resolved, so relative and absolute paths to the same object match. If the link is broken, the stored link target is compared instead.
 
 **Syntax:** `link <link> <target>`
 
@@ -818,8 +820,13 @@ Checks if link points on given file or directory. Action follows all links until
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that config symlink points to the right file"
   link /etc/myapp.conf /srv/myapp/common/myapp.conf
+```
+
+```yang
+command "-" "Check that link points to the expected (possibly missing) target"
+  link /var/run/myapp.sock /var/run/myapp/myservice.sock
 ```
 
 <a href="#"><img src=".github/images/separator.svg"/></a>
@@ -840,7 +847,7 @@ Checks if file or directory is readable for some user.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that log file is readable"
   readable john /home/john/file.log
 ```
 
@@ -862,7 +869,7 @@ Checks if file or directory is writable for some user.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that log file is writable"
   writable john /home/john/file.log
 ```
 
@@ -884,7 +891,7 @@ Checks if file or directory is executable for some user.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that binary is executable"
   executable john /usr/bin/myapp
 ```
 
@@ -905,7 +912,7 @@ Checks if given target is directory.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that path is a directory"
   dir /home/john/abcd
 ```
 
@@ -1058,7 +1065,7 @@ Moves file or directory.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Move log file"
   move /home/john/file.log /home/john/file2.log
 ```
 
@@ -1079,7 +1086,7 @@ Changes file timestamps.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Update log file modification time"
   touch /home/john/file.log
 ```
 
@@ -1100,7 +1107,7 @@ Creates a directory.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Create directory for application data"
   mkdir /home/john/abcd
 ```
 
@@ -1123,7 +1130,7 @@ Removes file or directory.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Remove temporary directory"
   remove /home/john/abcd
 ```
 
@@ -1156,13 +1163,13 @@ command "-" "Change mode for directory"
 
 Changes file or directory owner.
 
-**Syntax:** `chown <path> <user>:<group>`
+**Syntax:** `chown <path> <user>[:<group>]`
 
 **Arguments:**
 
 * `path` - Path to file or directory (_String_)
 * `user` - User name (_String_)
-* `group` - Group name (_String_)
+* `group` - Group name (_String_, optional)
 
 **Negative form:** No
 
@@ -1235,7 +1242,7 @@ Creates backup for the file.
 **Example:**
 
 ```yang
-command "-" "Configure environment"
+command "-" "Create backup of config file"
   backup /etc/myapp.conf
 ```
 
@@ -1256,7 +1263,7 @@ Restores file from backup. `backup-restore` can be executed multiple times with 
 **Example:**
 
 ```yang
-command "-" "Configure environment"
+command "-" "Restore config file from backup"
   backup /etc/myapp.conf
   backup-restore /etc/myapp.conf
 ```
@@ -1280,7 +1287,7 @@ Checks if process is works.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that process is running"
   process-works /var/run/service.pid
 ```
 
@@ -1304,12 +1311,12 @@ Waits for PID file.
 **Examples:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Wait for PID file"
   wait-pid /var/run/service.pid
 ```
 
 ```yang
-command "-" "Check environment"
+command "-" "Wait for PID file with custom timeout"
   wait-pid /var/run/service.pid 90
 ```
 
@@ -1376,7 +1383,7 @@ command "service myapp start" "Starting MyApp server"
 
 Checks if it possible to connect to some address.
 
-**Syntax:** `connect <network> <address>`
+**Syntax:** `connect <network> <address> [timeout]`
 
 **Arguments:**
 
@@ -1389,7 +1396,7 @@ Checks if it possible to connect to some address.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that port is open"
   connect tcp :6379
   connect tcp 192.0.2.1:http
   connect tcp 192.0.2.1:http 60
@@ -1413,7 +1420,7 @@ Checks if application binary is present in PATH.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that application is installed"
   app wget
 ```
 
@@ -1423,7 +1430,7 @@ command "-" "Check environment"
 
 Sends signal to process.
 
-If `pid-file` not defined signal will be sent to current process.
+If `pid-file` is not defined, the signal is sent to the process of the current command.
 
 **Syntax:** `signal <sig> [pid-file]`
 
@@ -1437,13 +1444,16 @@ If `pid-file` not defined signal will be sent to current process.
 **Examples:**
 
 ```yang
+# Send SIGHUP to the started daemon
 command "myapp --daemon" "Check my app"
   signal HUP
+  !process-works myapp
 ```
 
 ```yang
-command "myapp --daemon" "Check my app"
-  signal HUP /var/run/myapp.pid
+# Send SIGTERM to the process from PID file
+command "-" "Stop my app"
+  signal TERM /var/run/myapp.pid
 ```
 
 ```yang
@@ -1469,7 +1479,7 @@ Checks environment variable value.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check locale environment variable"
   env LANG en_US.UTF-8
 ```
 
@@ -1514,7 +1524,7 @@ Checks if user is exist on system.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that user exists"
   user-exist nginx
 ```
 
@@ -1536,7 +1546,7 @@ Checks if user has some ID (UID).
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check user ID"
   user-id nginx 345
 ```
 
@@ -1558,7 +1568,7 @@ Checks if user has some group ID (GID).
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check user primary group ID"
   user-gid nginx 994
 ```
 
@@ -1580,7 +1590,7 @@ Checks if user is a part of some group.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that user is in group"
   user-group nginx nobody
 ```
 
@@ -1602,7 +1612,7 @@ Checks if user has some shell.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check user login shell"
   user-shell nginx /usr/sbin/nologin
 ```
 
@@ -1624,7 +1634,7 @@ Checks if user has some home directory.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check user home directory"
   user-home nginx /usr/share/nginx
 ```
 
@@ -1645,7 +1655,7 @@ Checks if group is exist on system.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that group exists"
   group-exist nginx
 ```
 
@@ -1667,7 +1677,7 @@ Checks if group has some ID (GID).
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check group ID"
   group-id nginx 994
 ```
 
@@ -1690,7 +1700,7 @@ Checks if service is present on the system.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that service is installed"
   service-present nginx
 ```
 
@@ -1711,7 +1721,7 @@ Checks if auto start is enabled for service.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that service is enabled"
   service-enabled nginx
 ```
 
@@ -1732,7 +1742,7 @@ Checks if service is works.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that service is running"
   service-works nginx
 ```
 
@@ -1742,7 +1752,7 @@ command "-" "Check environment"
 
 Waits for service start.
 
-**Syntax:** `wait-service <service-name> <timeout>`
+**Syntax:** `wait-service <service-name> [timeout]`
 
 **Arguments:**
 
@@ -1941,7 +1951,7 @@ Checks if the library is loaded to the dynamic linker.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that library is loaded"
   lib-loaded libreadline.so.*
 ```
 
@@ -1962,7 +1972,7 @@ Checks if library header files are present on the system.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that header file is present"
   lib-header expat
 ```
 
@@ -1983,7 +1993,7 @@ Checks if the library has a valid configuration file for pkg-config.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that pkg-config config is valid"
   lib-config expat
 ```
 
@@ -2004,7 +2014,7 @@ Checks if library file is exist in libraries directory.
 **Example:**
 
 ```yang
-command "-" "Check environment"
+command "-" "Check that library file exists"
   lib-exist libc.so.1
   lib-exist libc_nonshared.a
 ```
@@ -2116,7 +2126,7 @@ command "-" "Check symbols exported by mylib.so"
 
 Checks if a given Python 2.x package could be loaded.
 
-**Syntax:** `python-package <name>`
+**Syntax:** `python2-package <name>`
 
 **Arguments:**
 
@@ -2127,8 +2137,8 @@ Checks if a given Python 2.x package could be loaded.
 **Example:**
 
 ```yang
-command "-" "Check Python package loading"
-  python-package certifi
+command "-" "Check Python 2 package loading"
+  python2-package certifi
 ```
 
 <a href="#"><img src=".github/images/separator.svg"/></a>
