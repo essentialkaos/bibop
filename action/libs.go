@@ -337,7 +337,11 @@ func isLibLoaded(glob string) (bool, error) {
 		line = strings.TrimSpace(line)
 		line = strutil.ReadField(line, 0, false, ' ')
 
-		match, _ := filepath.Match(glob, line)
+		match, err := filepath.Match(glob, line)
+
+		if err != nil {
+			return false, fmt.Errorf("Invalid glob pattern %q: %v", glob, err)
+		}
 
 		if match {
 			return true, nil
@@ -361,7 +365,11 @@ func isELFHasTag(file, tag, glob string) (bool, error) {
 	}
 
 	for _, tag := range tags {
-		match, _ := filepath.Match(glob, tag)
+		match, err := filepath.Match(glob, tag)
+
+		if err != nil {
+			return false, fmt.Errorf("Invalid glob pattern %q: %v", glob, err)
+		}
 
 		if match {
 			return true, nil
