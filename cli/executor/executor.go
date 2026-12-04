@@ -373,8 +373,6 @@ func execCommand(c *recipe.Command) (*CommandEnv, error) {
 
 	cmdEnv.output = action.NewOutputContainer(MAX_STORAGE_SIZE)
 
-	go outputIOLoop(cmdEnv)
-
 	err = cmdEnv.cmd.Start()
 
 	if err != nil {
@@ -382,6 +380,7 @@ func execCommand(c *recipe.Command) (*CommandEnv, error) {
 		return nil, err
 	}
 
+	go outputIOLoop(cmdEnv)
 	go cmdEnv.cmd.Wait()
 
 	return cmdEnv, nil
@@ -504,14 +503,13 @@ func outputIOLoop(cmdEnv *CommandEnv) {
 	buf := make([]byte, 8192)
 
 	for {
-		n, _ := cmdEnv.term.pty.Read(buf[:cap(buf)])
+		n, err := cmdEnv.term.pty.Read(buf[:cap(buf)])
 
 		if n > 0 {
 			cmdEnv.output.Write(buf[:n])
-			continue
 		}
 
-		if cmdEnv.cmd.ProcessState != nil && cmdEnv.cmd.ProcessState.Exited() {
+		if err != nil {
 			cmdEnv.term.Close()
 			return
 		}
