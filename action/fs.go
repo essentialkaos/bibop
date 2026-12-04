@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -167,27 +166,25 @@ func Link(action *recipe.Action) error {
 		return err
 	}
 
-	linkTarget, err := filepath.EvalSymlinks(link)
+	linkTarget, err := resolveRealPath(link)
 
 	if err != nil {
 		return err
 	}
 
-	if filepath.IsAbs(linkTarget) {
-		linkTarget, err = filepath.Abs(linkTarget)
+	targetPath, err := resolveRealPath(target)
 
-		if err != nil {
-			return err
-		}
+	if err != nil {
+		return err
 	}
 
 	switch {
-	case !action.Negative && target != linkTarget:
+	case !action.Negative && targetPath != linkTarget:
 		return fmt.Errorf(
 			"Link %s points on different object (%s ≠ %s)",
-			link, target, linkTarget,
+			link, targetPath, linkTarget,
 		)
-	case action.Negative && target == linkTarget:
+	case action.Negative && targetPath == linkTarget:
 		return fmt.Errorf(
 			"Link %s points on defined object (%s)",
 			link, target,

@@ -10,6 +10,7 @@ package action
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -214,6 +215,34 @@ func resolvePath(path string) string {
 		rest = append([]string{filepath.Base(path)}, rest...)
 		path = parent
 	}
+}
+
+// resolveRealPath returns absolute path with all symlinks resolved. For a broken
+// symlink it returns the stored target, so links to missing objects can be checked
+func resolveRealPath(path string) (string, error) {
+	absPath, err := filepath.Abs(path)
+
+	if err != nil {
+		return "", err
+	}
+
+	resolved, err := filepath.EvalSymlinks(absPath)
+
+	if err == nil {
+		return resolved, nil
+	}
+
+	linkTarget, err := os.Readlink(absPath)
+
+	if err == nil {
+		if !filepath.IsAbs(linkTarget) {
+			linkTarget = filepath.Join(filepath.Dir(absPath), linkTarget)
+		}
+
+		return filepath.Clean(linkTarget), nil
+	}
+
+	return resolvePath(absPath), nil
 }
 
 // isInsideDir reports whether target is dir itself or lives under it
