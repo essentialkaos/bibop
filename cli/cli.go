@@ -94,7 +94,7 @@ var optMap = options.Map{
 	OPT_DIR:                {},
 	OPT_PATH:               {},
 	OPT_ERROR_DIR:          {},
-	OPT_TAG:                {Mergeble: true},
+	OPT_TAG:                {Mergeable: true},
 	OPT_QUIET:              {Type: options.BOOL},
 	OPT_IGNORE_PACKAGES:    {Type: options.BOOL},
 	OPT_NO_CLEANUP:         {Type: options.BOOL},
