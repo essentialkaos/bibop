@@ -33,7 +33,7 @@ var _ = Suite(&ParseSuite{})
 func (s *ParseSuite) TestGlobalErrors(c *C) {
 	recipe, err := Parse("../testdata/test0.recipe")
 
-	c.Assert(err.Error(), Equals, "file ../testdata/test0.recipe doesn't exist or not accessible")
+	c.Assert(err.Error(), Equals, "file ../testdata/test0.recipe doesn't exist or is not accessible")
 	c.Assert(recipe, IsNil)
 
 	recipe, err = Parse("../testdata/test2.recipe")
