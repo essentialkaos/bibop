@@ -45,7 +45,7 @@ import (
 // Application info
 const (
 	APP  = "bibop"
-	VER  = "8.4.0"
+	VER  = "9.0.0"
 	DESC = "Utility for testing command-line tools"
 )
 
@@ -439,6 +439,7 @@ func printCompletion() int {
 	case "zsh":
 		fmt.Print(zsh.Generate(info, optMap, APP, "*.recipe"))
 	default:
+		terminal.Error("Unsupported completion format %s", options.GetS(OPT_COMPLETION))
 		return 1
 	}
 
