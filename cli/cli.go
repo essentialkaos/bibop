@@ -511,6 +511,11 @@ func genUsage() *usage.Info {
 		"Run tests from app.recipe and save result in JSON format",
 	)
 
+	info.AddExample(
+		"app.recipe --format jsonl",
+		"Run tests from app.recipe and print results as a stream of JSON lines (NDJSON)",
+	)
+
 	info.AddRawExample(
 		"sudo dnf install $(bibop app.recipe -L1)",
 		"Install all packages required for tests",

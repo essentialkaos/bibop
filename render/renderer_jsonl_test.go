@@ -52,6 +52,7 @@ func (s *JSONLSuite) TestSuccessFlow(c *C) {
 
 	c.Assert(events, HasLen, 3)
 	c.Assert(events[0]["type"], Equals, "run_start")
+	c.Assert(events[0]["format_version"], Equals, float64(JSONL_FORMAT_VERSION))
 	c.Assert(events[0]["version"], Equals, "1.2.3")
 	c.Assert(events[0]["recipe"], Equals, "/tmp/test.recipe")
 	c.Assert(events[0]["working_dir"], Equals, "/tmp")
@@ -195,6 +196,7 @@ func (s *JSONLSuite) TestValidationFailed(c *C) {
 
 	c.Assert(events, HasLen, 1)
 	c.Assert(events[0]["type"], Equals, "validation_failed")
+	c.Assert(events[0]["format_version"], Equals, float64(JSONL_FORMAT_VERSION))
 	c.Assert(events[0]["errors"], DeepEquals, []any{"first error", "second error"})
 }
 

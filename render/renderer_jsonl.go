@@ -36,6 +36,9 @@ const DEFAULT_JSONL_OUTPUT_LINES = 10
 // DEFAULT_JSONL_OUTPUT_SIZE is default maximum size of command output shown for failures
 const DEFAULT_JSONL_OUTPUT_SIZE = 8 * 1024
 
+// JSONL_FORMAT_VERSION is version of JSONL output format
+const JSONL_FORMAT_VERSION = 1
+
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // JSONLRenderer renders recipe execution results as a stream of JSON lines (NDJSON)
@@ -52,6 +55,7 @@ type JSONLRenderer struct {
 
 type jsonlRunStartEvent struct {
 	Type          string `json:"type"`
+	FormatVersion int    `json:"format_version"`
 	Version       string `json:"version"`
 	Recipe        string `json:"recipe"`
 	WorkingDir    string `json:"working_dir"`
@@ -64,8 +68,9 @@ type jsonlRunStartEvent struct {
 }
 
 type jsonlValidationEvent struct {
-	Type   string   `json:"type"`
-	Errors []string `json:"errors"`
+	Type          string   `json:"type"`
+	FormatVersion int      `json:"format_version"`
+	Errors        []string `json:"errors"`
 }
 
 type jsonlCommandEvent struct {
@@ -127,6 +132,7 @@ func (rr *JSONLRenderer) Start(r *recipe.Recipe) {
 
 	rr.emit(&jsonlRunStartEvent{
 		Type:          "run_start",
+		FormatVersion: JSONL_FORMAT_VERSION,
 		Version:       rr.Version,
 		Recipe:        absPath(r.File),
 		WorkingDir:    absPath(r.Dir),
@@ -283,8 +289,9 @@ func (rr *JSONLRenderer) ValidationFailed(errs []error) {
 	}
 
 	rr.emit(&jsonlValidationEvent{
-		Type:   "validation_failed",
-		Errors: messages,
+		Type:          "validation_failed",
+		FormatVersion: JSONL_FORMAT_VERSION,
+		Errors:        messages,
 	})
 }
 
