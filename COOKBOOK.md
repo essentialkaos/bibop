@@ -305,7 +305,7 @@ Also, there is a special tag — `teardown`. If a command has this tag, this com
 **Arguments:**
 
 * `cmd-line` - Full command with all arguments
-* `descriprion` - Command description [Optional]
+* `description` - Command description [Optional]
 
 **Examples:**
 
