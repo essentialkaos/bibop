@@ -18,7 +18,7 @@ jobs:
 
     strategy:
       matrix:
-        go: [ 'oldstable', 'stable' ]
+        go: [ 'stable' ]
 
     steps:
       - name: Checkout
