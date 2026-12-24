@@ -56,9 +56,9 @@ vendor: mod-vendor ## Make vendored copy of dependencies
 test: ## Run tests
 	@echo "[36;1mStarting tests…[0m"
 ifdef COVERAGE_FILE ## Save coverage data into file (String)
-	@go test $(VERBOSE_FLAG) -covermode=count -coverprofile=$(COVERAGE_FILE) ./parser ./recipe
+	@go test $(VERBOSE_FLAG) -covermode=count -coverprofile=$(COVERAGE_FILE) ./parser ./recipe ./render
 else
-	@go test $(VERBOSE_FLAG) -covermode=count ./parser ./recipe
+	@go test $(VERBOSE_FLAG) -covermode=count ./parser ./recipe ./render
 endif
 
 gen-fuzz: ## Generate archives for fuzz testing

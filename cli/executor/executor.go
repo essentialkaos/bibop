@@ -478,6 +478,7 @@ func runCommand(e *Executor, rr render.Renderer, c *recipe.Command) bool {
 		cmdEnv, err = execCommand(e, c)
 
 		if err != nil {
+			notifyCommandOutput(rr, c, cmdEnv)
 			rr.CommandFailed(c, err)
 
 			logError(e, c, nil, cmdEnv, err)
@@ -493,6 +494,7 @@ func runCommand(e *Executor, rr render.Renderer, c *recipe.Command) bool {
 		err = runAction(action, cmdEnv)
 
 		if err != nil {
+			notifyCommandOutput(rr, c, cmdEnv)
 			rr.ActionFailed(action, err)
 		} else {
 			rr.ActionDone(action, index+1 == len(c.Actions))
@@ -518,6 +520,21 @@ func runCommand(e *Executor, rr render.Renderer, c *recipe.Command) bool {
 	}
 
 	return true
+}
+
+// notifyCommandOutput provides captured command output to output-aware renderers
+func notifyCommandOutput(rr render.Renderer, c *recipe.Command, cmdEnv *CommandEnv) {
+	if cmdEnv == nil || cmdEnv.output == nil {
+		return
+	}
+
+	outputRenderer, ok := rr.(render.OutputRenderer)
+
+	if !ok {
+		return
+	}
+
+	outputRenderer.CommandOutput(c, cmdEnv.output)
 }
 
 // execCommand executes command

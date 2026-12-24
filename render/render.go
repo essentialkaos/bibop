@@ -8,6 +8,7 @@ package render
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"github.com/essentialkaos/bibop/action"
 	"github.com/essentialkaos/bibop/recipe"
 )
 
@@ -41,6 +42,24 @@ type Renderer interface {
 
 	// Result prints info about test results
 	Result(passes, fails, skips int)
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// OutputRenderer is optional interface for renderers that can include captured
+// command output in failure reports
+type OutputRenderer interface {
+	// CommandOutput provides captured command output for the current command
+	CommandOutput(c *recipe.Command, output *action.OutputContainer)
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// ValidationRenderer is optional interface for renderers that can report recipe
+// validation errors in their own format
+type ValidationRenderer interface {
+	// ValidationFailed prints info about recipe validation errors
+	ValidationFailed(errs []error)
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //

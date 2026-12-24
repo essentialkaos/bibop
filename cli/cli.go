@@ -289,9 +289,9 @@ func process(file string) {
 	e := executor.NewExecutor(cfg)
 	tags := strutil.Fields(options.GetS(OPT_TAG))
 
-	validate(e, r, tags)
-
 	rr := getRenderer()
+
+	validate(e, r, tags, rr)
 
 	ok, err := e.Run(rr, r, tags)
 
@@ -306,7 +306,7 @@ func process(file string) {
 }
 
 // validate validates recipe and print validation errors
-func validate(e *executor.Executor, r *recipe.Recipe, tags []string) {
+func validate(e *executor.Executor, r *recipe.Recipe, tags []string, rr render.Renderer) {
 	errs := e.Validate(r, getValidationConfig(tags))
 
 	if len(errs) == 0 {
@@ -316,6 +316,13 @@ func validate(e *executor.Executor, r *recipe.Recipe, tags []string) {
 		}
 
 		return
+	}
+
+	validationRenderer, ok := rr.(render.ValidationRenderer)
+
+	if ok {
+		validationRenderer.ValidationFailed(errs)
+		os.Exit(1)
 	}
 
 	terminal.Error("Recipe validation errors:")
@@ -394,6 +401,11 @@ func getRenderer() render.Renderer {
 	switch strings.ToLower(options.GetS(OPT_FORMAT)) {
 	case "json":
 		return &render.JSONRenderer{}
+	case "jsonl":
+		return &render.JSONLRenderer{
+			Version:     VER,
+			OutputLines: options.GetI(OPT_EXTRA),
+		}
 	case "xml":
 		return &render.XMLRenderer{Version: VER}
 	case "tap13":
@@ -452,7 +464,7 @@ func genUsage() *usage.Info {
 	info.AddOption(OPT_VARIABLES, "List recipe variables")
 	info.AddOption(OPT_BARCODE, "Show unique barcode for test {s-}(based on recipe and required packages){!}")
 	info.AddOption(OPT_TIME, "Print execution time for every action")
-	info.AddOption(OPT_FORMAT, "Output format {s-}(tap13|tap14|json|xml){!}", "format")
+	info.AddOption(OPT_FORMAT, "Output format {s-}(tap13|tap14|json|jsonl|xml){!}", "format")
 	info.AddOption(OPT_DIR, "Path to working directory", "dir")
 	info.AddOption(OPT_PATH, "Path to directory with binaries", "path")
 	info.AddOption(OPT_ERROR_DIR, "Path to directory for errors data", "dir")

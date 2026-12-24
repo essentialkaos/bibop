@@ -44,18 +44,18 @@ type recipeInfo struct {
 }
 
 type command struct {
-	Actions      []*action `json:"actions,omitempty"`
-	User         string    `json:"user,omitempty"`
-	Tag          string    `json:"tag,omitempty"`
-	Cmdline      string    `json:"cmdline"`
-	Description  string    `json:"description"`
-	Env          []string  `json:"env,omitempty"`
-	ErrorMessage string    `json:"error_message,omitempty"`
-	IsFailed     bool      `json:"is_failed"`
-	IsSkipped    bool      `json:"is_skipped,omitempty"`
+	Actions      []*jsonAction `json:"actions,omitempty"`
+	User         string        `json:"user,omitempty"`
+	Tag          string        `json:"tag,omitempty"`
+	Cmdline      string        `json:"cmdline"`
+	Description  string        `json:"description"`
+	Env          []string      `json:"env,omitempty"`
+	ErrorMessage string        `json:"error_message,omitempty"`
+	IsFailed     bool          `json:"is_failed"`
+	IsSkipped    bool          `json:"is_skipped,omitempty"`
 }
 
-type action struct {
+type jsonAction struct {
 	Arguments    []string `json:"arguments"`
 	Name         string   `json:"name"`
 	ErrorMessage string   `json:"error_message,omitempty"`
@@ -191,8 +191,8 @@ func (rr *JSONRenderer) convertCommand(c *recipe.Command) *command {
 }
 
 // convertAction converts action to inner format
-func (rr *JSONRenderer) convertAction(a *recipe.Action) *action {
-	act := &action{Arguments: make([]string, 0, len(a.Arguments))}
+func (rr *JSONRenderer) convertAction(a *recipe.Action) *jsonAction {
+	act := &jsonAction{Arguments: make([]string, 0, len(a.Arguments))}
 
 	if a.Negative {
 		act.Name = "!" + a.Name
