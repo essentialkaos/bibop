@@ -11,10 +11,11 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/essentialkaos/ek/v14/fsutil"
 	"github.com/essentialkaos/ek/v14/hashutil"
@@ -32,6 +33,16 @@ func Chdir(action *recipe.Action) error {
 
 	if err != nil {
 		return err
+	}
+
+	isSafePath, err := checkPathSafety(action.Command.Recipe, path)
+
+	if err != nil {
+		return err
+	}
+
+	if !isSafePath {
+		return fmt.Errorf("Path %q is unsafe", path)
 	}
 
 	err = os.Chdir(path)
@@ -110,9 +121,9 @@ func Owner(action *recipe.Action) error {
 	}
 
 	switch {
-	case !action.Negative && user.Name != userName:
+	case userName != "" && !action.Negative && user.Name != userName:
 		return fmt.Errorf("Object %s has invalid owner (%s ≠ %s)", target, user.Name, userName)
-	case action.Negative && user.Name == userName:
+	case userName != "" && action.Negative && user.Name == userName:
 		return fmt.Errorf("Object %s has invalid owner (%s)", target, user.Name)
 	case groupName != "" && !action.Negative && group.Name != groupName:
 		return fmt.Errorf("Object %s has invalid owner group (%s ≠ %s)", target, group.Name, groupName)
@@ -155,27 +166,25 @@ func Link(action *recipe.Action) error {
 		return err
 	}
 
-	linkTarget, err := filepath.EvalSymlinks(link)
+	linkTarget, err := resolvePath(link)
 
 	if err != nil {
 		return err
 	}
 
-	if filepath.IsAbs(linkTarget) {
-		linkTarget, err = filepath.Abs(linkTarget)
+	targetPath, err := resolvePath(target)
 
-		if err != nil {
-			return err
-		}
+	if err != nil {
+		return err
 	}
 
 	switch {
-	case !action.Negative && target != linkTarget:
+	case !action.Negative && targetPath != linkTarget:
 		return fmt.Errorf(
 			"Link %s points on different object (%s ≠ %s)",
-			link, target, linkTarget,
+			link, targetPath, linkTarget,
 		)
-	case action.Negative && target == linkTarget:
+	case action.Negative && targetPath == linkTarget:
 		return fmt.Errorf(
 			"Link %s points on defined object (%s)",
 			link, target,
@@ -398,20 +407,66 @@ func FileContains(action *recipe.Action) error {
 		return err
 	}
 
-	data, err := os.ReadFile(file)
+	isContains, err := fileContains(file, substr)
 
 	if err != nil {
 		return err
 	}
 
 	switch {
-	case !action.Negative && !bytes.Contains(data, []byte(substr)):
+	case !action.Negative && !isContains:
 		return fmt.Errorf("File %s doesn't contain substring %q", file, substr)
-	case action.Negative && bytes.Contains(data, []byte(substr)):
+	case action.Negative && isContains:
 		return fmt.Errorf("File %s contains substring %q", file, substr)
 	}
 
 	return nil
+}
+
+// fileContains checks if file contains given substring. File is read in chunks
+// with an overlap, so memory usage doesn't depend on file size
+func fileContains(file, substr string) (bool, error) {
+	fd, err := os.Open(file)
+
+	if err != nil {
+		return false, err
+	}
+
+	defer fd.Close()
+
+	sub := []byte(substr)
+	overlap := len(sub) - 1
+
+	if overlap < 0 {
+		overlap = 0
+	}
+
+	buf := make([]byte, 64*1024)
+	window := make([]byte, 0, len(buf)+overlap)
+
+	for {
+		n, readErr := fd.Read(buf)
+
+		if n > 0 {
+			window = append(window, buf[:n]...)
+
+			if bytes.Contains(window, sub) {
+				return true, nil
+			}
+
+			if len(window) > overlap {
+				window = append(window[:0], window[len(window)-overlap:]...)
+			}
+		}
+
+		if readErr != nil {
+			if readErr == io.EOF {
+				return false, nil
+			}
+
+			return false, readErr
+		}
+	}
 }
 
 // Copy is action processor for "copy"
@@ -518,7 +573,11 @@ func Touch(action *recipe.Action) error {
 		return fmt.Errorf("Path %q is unsafe", file)
 	}
 
-	err = os.WriteFile(file, []byte(""), 0644)
+	if fsutil.IsExist(file) {
+		err = os.Chtimes(file, time.Now(), time.Now())
+	} else {
+		err = os.WriteFile(file, []byte(""), 0644)
+	}
 
 	if err != nil {
 		return err
@@ -572,6 +631,22 @@ func Remove(action *recipe.Action) error {
 		return fmt.Errorf("Path %q is unsafe", target)
 	}
 
+	resolvedTarget, err := resolvePath(target)
+
+	if err != nil {
+		return err
+	}
+
+	resolvedDir, err := resolvePath(action.Command.Recipe.Dir)
+
+	if err != nil {
+		return err
+	}
+
+	if resolvedTarget == resolvedDir {
+		return fmt.Errorf("Can't remove working dir itself")
+	}
+
 	err = os.RemoveAll(target)
 
 	if err != nil {
@@ -597,6 +672,22 @@ func Cleanup(action *recipe.Action) error {
 
 	if !isSafePath {
 		return fmt.Errorf("Path %q is unsafe", target)
+	}
+
+	resolvedTarget, err := resolvePath(target)
+
+	if err != nil {
+		return err
+	}
+
+	resolvedDir, err := resolvePath(action.Command.Recipe.Dir)
+
+	if err != nil {
+		return err
+	}
+
+	if resolvedTarget == resolvedDir {
+		return fmt.Errorf("Can't clean up working dir itself")
 	}
 
 	if !fsutil.IsDir(target) {

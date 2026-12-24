@@ -279,10 +279,12 @@ func LibExported(action *recipe.Action) error {
 		return fmt.Errorf("Library file %s not found on the system", lib)
 	}
 
+	cacheKey := PROP_LIB_EXPORTED + ":" + libFile
+
 	var symbols []string
 
-	if command.Data.Has(PROP_LIB_EXPORTED) {
-		symbols = command.Data.Get(PROP_LIB_EXPORTED).([]string)
+	if command.Data.Has(cacheKey) {
+		symbols = command.Data.Get(cacheKey).([]string)
 	} else {
 		symbols, err = extractSOExports(libFile)
 
@@ -290,7 +292,7 @@ func LibExported(action *recipe.Action) error {
 			return err
 		}
 
-		command.Data.Set(PROP_LIB_EXPORTED, symbols)
+		command.Data.Set(cacheKey, symbols)
 	}
 
 	hasSymbol := slices.Contains(symbols, symbol)
@@ -335,7 +337,11 @@ func isLibLoaded(glob string) (bool, error) {
 		line = strings.TrimSpace(line)
 		line = strutil.ReadField(line, 0, false, ' ')
 
-		match, _ := filepath.Match(glob, line)
+		match, err := filepath.Match(glob, line)
+
+		if err != nil {
+			return false, fmt.Errorf("Invalid glob pattern %q: %v", glob, err)
+		}
 
 		if match {
 			return true, nil
@@ -347,11 +353,17 @@ func isLibLoaded(glob string) (bool, error) {
 
 // isLibPkgConfigValid checks if library package config is loaded and valid
 func isLibPkgConfigValid(lib string) bool {
-	return exec.Command("pkg-config", "--exists", lib).Run() == nil
+	return exec.Command("pkg-config", "--exists", "--", lib).Run() == nil
 }
 
 // isELFHasTag returns true if elf file contains given tag
 func isELFHasTag(file, tag, glob string) (bool, error) {
+	_, err := filepath.Match(glob, "")
+
+	if err != nil {
+		return false, fmt.Errorf("Invalid glob pattern %q: %v", glob, err)
+	}
+
 	tags, err := extractELFTags(file, tag)
 
 	if err != nil {
@@ -373,7 +385,7 @@ func isELFHasTag(file, tag, glob string) (bool, error) {
 func extractELFTags(file, tag string) ([]string, error) {
 	var result []string
 
-	cmd := exec.Command("readelf", "-d", file)
+	cmd := exec.Command("readelf", "-d", "--", file)
 	output, err := cmd.Output()
 
 	if err != nil {
@@ -405,7 +417,7 @@ func extractELFTags(file, tag string) ([]string, error) {
 func extractSOExports(file string) ([]string, error) {
 	var result []string
 
-	cmd := exec.Command("nm", "--dynamic", "--defined-only", file)
+	cmd := exec.Command("nm", "--dynamic", "--defined-only", "--", file)
 	output, err := cmd.CombinedOutput()
 
 	if err != nil {

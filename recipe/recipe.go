@@ -64,7 +64,7 @@ type Command struct {
 	Description string    // Description
 	Env         []string  // Environment variables
 	Recipe      *Recipe   // Link to recipe
-	Line        uint16    // Line in recipe file
+	Line        int       // Line in recipe file
 	Started     time.Time // Command execution start time
 
 	GroupID uint8 // Unique command group ID
@@ -81,7 +81,7 @@ type Action struct {
 	Command   *Command  // Link to command
 	Started   time.Time // Action execution start time
 	Name      string    // Name
-	Line      uint16    // Line in recipe
+	Line      int       // Line in recipe
 	Negative  bool      // Negative check flag
 }
 
@@ -129,7 +129,7 @@ func NewRecipe(file string) *Recipe {
 }
 
 // NewCommand create new command struct
-func NewCommand(args []string, line uint16) *Command {
+func NewCommand(args []string, line int) *Command {
 	return parseCommand(args, line)
 }
 
@@ -156,7 +156,13 @@ func (r *Recipe) AddCommand(cmd *Command, tag string, isNested bool) error {
 		if isNested {
 			cmd.GroupID = r.Commands.Last().GroupID
 		} else {
-			cmd.GroupID = r.Commands.Last().GroupID + 1
+			groupID := r.Commands.Last().GroupID + 1
+
+			if groupID == MAX_GROUP_ID {
+				return fmt.Errorf("Recipe contains too many command groups (maximum is %d)", MAX_GROUP_ID)
+			}
+
+			cmd.GroupID = groupID
 		}
 	}
 
@@ -457,7 +463,7 @@ func (a *Action) String() string {
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // parseCommand parse command data
-func parseCommand(args []string, line uint16) *Command {
+func parseCommand(args []string, line int) *Command {
 	var cmdline, desc, user string
 	var envs []string
 

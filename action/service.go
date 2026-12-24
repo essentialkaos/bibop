@@ -112,7 +112,10 @@ func WaitService(action *recipe.Action) error {
 	timeout = mathutil.Between(timeout, 0.01, 3600.0)
 	timeoutDur := timeutil.ToSeconds(timeout)
 
-	for range time.NewTicker(time.Second / 2).C {
+	ticker := time.NewTicker(time.Second / 2)
+	defer ticker.Stop()
+
+	for range ticker.C {
 		isWorks, err := initsystem.IsWorks(service)
 
 		if err == nil {

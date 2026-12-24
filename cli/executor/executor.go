@@ -12,8 +12,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -25,6 +29,8 @@ import (
 	"github.com/essentialkaos/ek/v14/req"
 	"github.com/essentialkaos/ek/v14/strutil"
 	"github.com/essentialkaos/ek/v14/system"
+	"github.com/essentialkaos/ek/v14/terminal"
+	"github.com/essentialkaos/ek/v14/terminal/tty"
 	"github.com/essentialkaos/ek/v14/timeutil"
 	"github.com/essentialkaos/ek/v14/tmp"
 
@@ -39,6 +45,9 @@ import (
 
 const MAX_STORAGE_SIZE = 8 * 1024 * 1024 // 8 MB
 
+// INTERRUPT_GRACE_PERIOD is time to wait for child processes to stop before force kill
+const INTERRUPT_GRACE_PERIOD = 500 * time.Millisecond
+
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 // Executor is executor struct
@@ -50,6 +59,12 @@ type Executor struct {
 	skipped    int             // Number of skipped commands
 	logger     *log.Logger     // Pointer to logger
 	wrkDirObjs map[string]bool // Map with working dir objects
+
+	mu          sync.Mutex   // Mutex for process groups
+	pgids       []int        // Process groups of started commands
+	interrupted atomic.Bool  // Interrupt flag
+	finished    atomic.Bool  // Recipe execution finished flag
+	signalCode  atomic.Int32 // Exit code for received signal
 }
 
 // ExecutorConfig contains executor configuration
@@ -78,6 +93,7 @@ type CommandEnv struct {
 
 // PTY contains pseudo-terminal structs
 type PTY struct {
+	mu  sync.RWMutex
 	pty *os.File
 	tty *os.File
 }
@@ -188,31 +204,180 @@ func (e *Executor) Validate(r *recipe.Recipe, cfg *ValidationConfig) []error {
 }
 
 // Run run recipe on given executor
-func (e *Executor) Run(rr render.Renderer, r *recipe.Recipe, tags []string) bool {
-	rr.Start(r)
+func (e *Executor) Run(rr render.Renderer, r *recipe.Recipe, tags []string) (bool, error) {
+	cwd, err := os.Getwd()
 
-	cwd, _ := os.Getwd()
-
-	if r.Dir != "" {
-		os.Chdir(r.Dir)
+	if err != nil {
+		return false, fmt.Errorf("Can't get current working directory: %v", err)
 	}
 
+	if r.Dir != "" {
+		err = os.Chdir(r.Dir)
+
+		if err != nil {
+			return false, fmt.Errorf("Can't change working directory to %q: %v", r.Dir, err)
+		}
+
+		defer os.Chdir(cwd) //nolint:errcheck
+	}
+
+	rr.Start(r)
+
 	e.wrkDirObjs = getWorkingDirObjects(r.Dir)
+
+	e.resetState()
+
+	var cleanupOnce sync.Once
+
+	cleanup := func() {
+		cleanupOnce.Do(func() {
+			cleanTempData()
+
+			for _, err := range cleanupWorkingDir(e, r.Dir) {
+				terminal.Error("Warning: %v", err)
+			}
+		})
+	}
+
+	sigChan := make(chan os.Signal, 1)
+	doneChan := make(chan struct{})
+
+	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
+
+	defer func() {
+		signal.Stop(sigChan)
+		close(doneChan)
+	}()
+
+	go e.handleSignals(sigChan, doneChan, cleanup)
 
 	applyRecipeOptions(e, rr, r)
 	processRecipe(e, rr, r, tags)
 
-	os.Chdir(cwd)
+	e.finished.Store(true)
 
 	rr.Result(e.passes, e.fails, e.skipped)
 
-	cleanTempData()
-	cleanupWorkingDir(e, r.Dir)
+	cleanup()
 
-	return e.fails == 0
+	return e.fails == 0, nil
 }
 
 // ////////////////////////////////////////////////////////////////////////////////// //
+
+// handleSignals handles interrupt signals: first signal stops execution and cleans
+// up, second signal terminates the process immediately
+func (e *Executor) handleSignals(sigChan chan os.Signal, doneChan chan struct{}, cleanup func()) {
+	select {
+	case sig, ok := <-sigChan:
+		if !ok {
+			return
+		}
+
+		// If the recipe already finished, let Run return normally
+		if e.finished.Load() {
+			return
+		}
+
+		e.interrupted.Store(true)
+		e.signalCode.Store(int32(exitCodeForSignal(sig)))
+
+		// Second signal terminates the process immediately, even if cleanup hangs
+		go func() {
+			<-sigChan
+			os.Exit(int(e.signalCode.Load()))
+		}()
+
+		e.killProcessGroups()
+		cleanup()
+
+		os.Exit(int(e.signalCode.Load()))
+	case <-doneChan:
+		return
+	}
+}
+
+// exitCodeForSignal returns conventional exit code for given signal
+func exitCodeForSignal(sig os.Signal) int {
+	if s, ok := sig.(syscall.Signal); ok {
+		return 128 + int(s)
+	}
+
+	return 130
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// resetState resets executor state before run
+func (e *Executor) resetState() {
+	e.mu.Lock()
+	e.pgids = nil
+	e.mu.Unlock()
+
+	e.interrupted.Store(false)
+	e.finished.Store(false)
+	e.signalCode.Store(0)
+
+	e.passes, e.fails, e.skipped = 0, 0, 0
+}
+
+// addProcessGroup remembers process group of started command
+func (e *Executor) addProcessGroup(pgid int) {
+	if pgid <= 0 {
+		return
+	}
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	e.pgids = append(e.pgids, pgid)
+}
+
+// removeProcessGroup forgets process group of finished command
+func (e *Executor) removeProcessGroup(pgid int) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	for i, known := range e.pgids {
+		if known == pgid {
+			e.pgids = append(e.pgids[:i], e.pgids[i+1:]...)
+			break
+		}
+	}
+}
+
+// killProcessGroups terminates all started commands (with grace period before SIGKILL)
+func (e *Executor) killProcessGroups() {
+	e.mu.Lock()
+	pgids := make([]int, len(e.pgids))
+	copy(pgids, e.pgids)
+	e.pgids = nil
+	e.mu.Unlock()
+
+	for _, pgid := range pgids {
+		syscall.Kill(-pgid, syscall.SIGTERM) //nolint:errcheck
+	}
+
+	time.Sleep(INTERRUPT_GRACE_PERIOD)
+
+	for _, pgid := range pgids {
+		syscall.Kill(-pgid, syscall.SIGKILL) //nolint:errcheck
+	}
+}
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// PTY returns pointer to pty file
+func (t *PTY) PTY() *os.File {
+	if t == nil {
+		return nil
+	}
+
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+
+	return t.pty
+}
 
 // Close closes tty and pty
 func (t *PTY) Close() {
@@ -220,12 +385,17 @@ func (t *PTY) Close() {
 		return
 	}
 
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
 	if t.pty != nil {
 		t.pty.Close()
+		t.pty = nil
 	}
 
 	if t.tty != nil {
-		t.pty.Close()
+		t.tty.Close()
+		t.tty = nil
 	}
 }
 
@@ -248,6 +418,10 @@ func processRecipe(e *Executor, rr render.Renderer, r *recipe.Recipe, tags []str
 	e.skipped = len(r.Commands)
 
 	for index, command := range r.Commands {
+		if e.interrupted.Load() {
+			return
+		}
+
 		if r.LockWorkdir && r.Dir != "" {
 			os.Chdir(r.Dir) // Set current dir to working dir for every command
 		}
@@ -272,11 +446,13 @@ func processRecipe(e *Executor, rr render.Renderer, r *recipe.Recipe, tags []str
 
 			lastSkippedGroupID = command.GroupID
 
+			// Report remaining commands as skipped instead of stopping the loop,
+			// so all renderers stay consistent with the recipe size
 			if r.FastFinish {
 				finished = true
 
 				if !r.HasTeardown() {
-					break
+					continue
 				}
 			}
 		} else {
@@ -299,9 +475,10 @@ func runCommand(e *Executor, rr render.Renderer, c *recipe.Command) bool {
 	var cmdEnv *CommandEnv
 
 	if !c.IsHollow() {
-		cmdEnv, err = execCommand(c)
+		cmdEnv, err = execCommand(e, c)
 
 		if err != nil {
+			notifyCommandOutput(rr, c, cmdEnv)
 			rr.CommandFailed(c, err)
 
 			logError(e, c, nil, cmdEnv, err)
@@ -317,13 +494,18 @@ func runCommand(e *Executor, rr render.Renderer, c *recipe.Command) bool {
 		err = runAction(action, cmdEnv)
 
 		if err != nil {
+			notifyCommandOutput(rr, c, cmdEnv)
 			rr.ActionFailed(action, err)
 		} else {
 			rr.ActionDone(action, index+1 == len(c.Actions))
 		}
 
 		if err != nil {
-			if !e.config.Quiet && cmdEnv != nil && !cmdEnv.output.IsEmpty() {
+			_, isTerminal := rr.(*render.TerminalRenderer)
+
+			// Print debug panel only for interactive terminal output, so it can't
+			// corrupt machine-readable output (json/xml/tap) or piped logs
+			if isTerminal && tty.IsTTY() && !e.config.Quiet && cmdEnv != nil && !cmdEnv.output.IsEmpty() {
 				fmtc.NewLine()
 				panel.Panel(
 					"☴ OUTPUT", "{y}",
@@ -340,8 +522,23 @@ func runCommand(e *Executor, rr render.Renderer, c *recipe.Command) bool {
 	return true
 }
 
+// notifyCommandOutput provides captured command output to output-aware renderers
+func notifyCommandOutput(rr render.Renderer, c *recipe.Command, cmdEnv *CommandEnv) {
+	if cmdEnv == nil || cmdEnv.output == nil {
+		return
+	}
+
+	outputRenderer, ok := rr.(render.OutputRenderer)
+
+	if !ok {
+		return
+	}
+
+	outputRenderer.CommandOutput(c, cmdEnv.output)
+}
+
 // execCommand executes command
-func execCommand(c *recipe.Command) (*CommandEnv, error) {
+func execCommand(e *Executor, c *recipe.Command) (*CommandEnv, error) {
 	var err error
 
 	cmdEnv := &CommandEnv{}
@@ -360,8 +557,6 @@ func execCommand(c *recipe.Command) (*CommandEnv, error) {
 
 	cmdEnv.output = action.NewOutputContainer(MAX_STORAGE_SIZE)
 
-	go outputIOLoop(cmdEnv)
-
 	err = cmdEnv.cmd.Start()
 
 	if err != nil {
@@ -369,13 +564,29 @@ func execCommand(c *recipe.Command) (*CommandEnv, error) {
 		return nil, err
 	}
 
-	go cmdEnv.cmd.Wait()
+	// Register process group before the waiter goroutine, so a fast-exiting
+	// command can't be removed before it is added
+	e.addProcessGroup(cmdEnv.cmd.Process.Pid)
+
+	go outputIOLoop(cmdEnv)
+
+	go func(cmd *exec.Cmd) {
+		cmd.Wait() //nolint:errcheck
+
+		if cmd.Process != nil {
+			e.removeProcessGroup(cmd.Process.Pid)
+		}
+	}(cmdEnv.cmd)
 
 	return cmdEnv, nil
 }
 
 // createCommand creates command
 func createCommand(c *recipe.Command) (*exec.Cmd, error) {
+	if strings.TrimSpace(c.GetCmdline()) == "" {
+		return nil, fmt.Errorf("Command is empty")
+	}
+
 	var cmdSlice []string
 
 	if c.User != "" {
@@ -396,6 +607,10 @@ func createCommand(c *recipe.Command) (*exec.Cmd, error) {
 		}
 
 		cmdSlice = append(cmdSlice, c.GetCmdlineArgs()...)
+	}
+
+	if len(cmdSlice) == 0 {
+		return nil, fmt.Errorf("Command is empty")
 	}
 
 	cmd := exec.Command(cmdSlice[0], cmdSlice[1:]...)
@@ -442,7 +657,7 @@ func runAction(a *recipe.Action, cmdEnv *CommandEnv) error {
 	case recipe.ACTION_EXPECT:
 		return action.Expect(a, cmdEnv.output)
 	case recipe.ACTION_PRINT:
-		return action.Input(a, cmdEnv.term.pty, cmdEnv.output)
+		return action.Input(a, cmdEnv.term.PTY(), cmdEnv.output)
 	case recipe.ACTION_WAIT_OUTPUT:
 		return action.WaitOutput(a, cmdEnv.output)
 	case recipe.ACTION_OUTPUT_CONTAINS:
@@ -490,15 +705,20 @@ func createPTY(cmd *exec.Cmd) (*PTY, error) {
 func outputIOLoop(cmdEnv *CommandEnv) {
 	buf := make([]byte, 8192)
 
+	pty := cmdEnv.term.PTY()
+
+	if pty == nil {
+		return
+	}
+
 	for {
-		n, _ := cmdEnv.term.pty.Read(buf[:cap(buf)])
+		n, err := pty.Read(buf[:cap(buf)])
 
 		if n > 0 {
 			cmdEnv.output.Write(buf[:n])
-			continue
 		}
 
-		if cmdEnv.cmd.ProcessState != nil && cmdEnv.cmd.ProcessState.Exited() {
+		if err != nil {
 			cmdEnv.term.Close()
 			return
 		}
@@ -628,11 +848,13 @@ func getWorkingDirObjects(workingDir string) map[string]bool {
 	return result
 }
 
-// cleanupWorkingDir cleanup working dir
-func cleanupWorkingDir(e *Executor, workingDir string) {
+// cleanupWorkingDir cleanup working dir and returns errors (if any)
+func cleanupWorkingDir(e *Executor, workingDir string) []error {
 	if e.config.DisableCleanup {
-		return
+		return nil
 	}
+
+	var errs []error
 
 	targets := fsutil.ListAll(workingDir, false)
 	fsutil.ListToAbsolute(workingDir, targets)
@@ -642,6 +864,12 @@ func cleanupWorkingDir(e *Executor, workingDir string) {
 			continue
 		}
 
-		os.RemoveAll(target)
+		err := os.RemoveAll(target)
+
+		if err != nil {
+			errs = append(errs, fmt.Errorf("Can't remove %q: %v", target, err))
+		}
 	}
+
+	return errs
 }

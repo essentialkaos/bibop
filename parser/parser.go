@@ -34,6 +34,9 @@ type entity struct {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
+// MAX_LINE_SIZE is maximum length of recipe line
+const MAX_LINE_SIZE = 1024 * 1024
+
 // tagRegex is regexp for parsing command tag
 var tagRegex = regexp.MustCompile(`^\+?command:([a-zA-Z_0-9_-]+)`)
 
@@ -69,10 +72,11 @@ func parseRecipeFile(file string) (*recipe.Recipe, error) {
 
 // parseRecipeData parse recipe data
 func parseRecipeData(file string, reader io.Reader) (*recipe.Recipe, error) {
-	var lineNum uint16
+	var lineNum int
 
 	result := recipe.NewRecipe(file)
 	scanner := bufio.NewScanner(reader)
+	scanner.Buffer(make([]byte, 0, MAX_LINE_SIZE), MAX_LINE_SIZE)
 
 	for scanner.Scan() {
 		lineNum++
@@ -86,7 +90,7 @@ func parseRecipeData(file string, reader io.Reader) (*recipe.Recipe, error) {
 		e, err := parseLine(line)
 
 		if err != nil {
-			return nil, fmt.Errorf("parsing error in line %d: %v", lineNum, err)
+			return nil, fmt.Errorf("parsing error in line %d: %w", lineNum, err)
 		}
 
 		if !e.info.Global && len(result.Commands) == 0 {
@@ -96,8 +100,14 @@ func parseRecipeData(file string, reader io.Reader) (*recipe.Recipe, error) {
 		err = appendData(result, e, lineNum)
 
 		if err != nil {
-			return nil, fmt.Errorf("parsing error in line %d: %v", lineNum, err)
+			return nil, fmt.Errorf("parsing error in line %d: %w", lineNum, err)
 		}
+	}
+
+	err := scanner.Err()
+
+	if err != nil {
+		return nil, fmt.Errorf("parsing error in line %d: %w", lineNum+1, err)
 	}
 
 	result.Dir, _ = os.Getwd()
@@ -156,7 +166,7 @@ func parseLine(line string) (*entity, error) {
 }
 
 // appendData append data to recipe struct
-func appendData(r *recipe.Recipe, e *entity, line uint16) error {
+func appendData(r *recipe.Recipe, e *entity, line int) error {
 	if e.info.Global {
 		return processGlobalEntity(r, e, line)
 	}
@@ -173,7 +183,7 @@ func appendData(r *recipe.Recipe, e *entity, line uint16) error {
 
 // processGlobalEntity creates new global entity (variable/command) or applies
 // global option
-func processGlobalEntity(r *recipe.Recipe, e *entity, line uint16) error {
+func processGlobalEntity(r *recipe.Recipe, e *entity, line int) error {
 	var err error
 
 	switch e.info.Keyword {
@@ -198,7 +208,7 @@ func processGlobalEntity(r *recipe.Recipe, e *entity, line uint16) error {
 }
 
 // applyGlobalOption applies global options to the recipe
-func applyGlobalOption(r *recipe.Recipe, e *entity, line uint16) error {
+func applyGlobalOption(r *recipe.Recipe, e *entity, line int) error {
 	var err error
 
 	switch e.info.Keyword {
@@ -244,7 +254,7 @@ func getOptionFloatValue(keyword, value string) (float64, error) {
 	v, err := strconv.ParseFloat(value, 64)
 
 	if err != nil {
-		return 0, fmt.Errorf("%q is not allowed as value for %s: %v", value, keyword, err)
+		return 0, fmt.Errorf("%q is not allowed as value for %s: %w", value, keyword, err)
 	}
 
 	return v, nil

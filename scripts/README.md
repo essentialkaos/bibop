@@ -1,6 +1,6 @@
 ### `bibop` scripts
 
-- `bibop-dep` — utility for installing/uninstalling recipe dependecnies
+- `bibop-dep` — utility for installing/uninstalling recipe dependencies
 - `bibop-docker` — `bibop` docker/podman wrapper
 - `bibop-libtest-gen` — utility for generating compilation tests for libraries
 - `bibop-libtest-gen` — utility listing linked shared libraries

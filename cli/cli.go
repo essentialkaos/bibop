@@ -45,7 +45,7 @@ import (
 // Application info
 const (
 	APP  = "bibop"
-	VER  = "8.3.1"
+	VER  = "9.0.0"
 	DESC = "Utility for testing command-line tools"
 )
 
@@ -94,7 +94,7 @@ var optMap = options.Map{
 	OPT_DIR:                {},
 	OPT_PATH:               {},
 	OPT_ERROR_DIR:          {},
-	OPT_TAG:                {Mergeble: true},
+	OPT_TAG:                {Mergeable: true},
 	OPT_QUIET:              {Type: options.BOOL},
 	OPT_IGNORE_PACKAGES:    {Type: options.BOOL},
 	OPT_NO_CLEANUP:         {Type: options.BOOL},
@@ -251,6 +251,10 @@ func process(file string) {
 		printErrorAndExit(err.Error())
 	}
 
+	if absFile, err := filepath.Abs(file); err == nil {
+		r.File = absFile
+	}
+
 	if options.Has(OPT_DIR) {
 		r.Dir, _ = filepath.Abs(options.GetS(OPT_DIR))
 	} else {
@@ -285,17 +289,24 @@ func process(file string) {
 	e := executor.NewExecutor(cfg)
 	tags := strutil.Fields(options.GetS(OPT_TAG))
 
-	validate(e, r, tags)
-
 	rr := getRenderer()
 
-	if !e.Run(rr, r, tags) {
+	validate(e, r, tags, rr)
+
+	ok, err := e.Run(rr, r, tags)
+
+	if err != nil {
+		terminal.Error(err.Error())
+		os.Exit(1)
+	}
+
+	if !ok {
 		os.Exit(1)
 	}
 }
 
 // validate validates recipe and print validation errors
-func validate(e *executor.Executor, r *recipe.Recipe, tags []string) {
+func validate(e *executor.Executor, r *recipe.Recipe, tags []string, rr render.Renderer) {
 	errs := e.Validate(r, getValidationConfig(tags))
 
 	if len(errs) == 0 {
@@ -305,6 +316,13 @@ func validate(e *executor.Executor, r *recipe.Recipe, tags []string) {
 		}
 
 		return
+	}
+
+	validationRenderer, ok := rr.(render.ValidationRenderer)
+
+	if ok {
+		validationRenderer.ValidationFailed(errs)
+		os.Exit(1)
 	}
 
 	terminal.Error("Recipe validation errors:")
@@ -383,6 +401,11 @@ func getRenderer() render.Renderer {
 	switch strings.ToLower(options.GetS(OPT_FORMAT)) {
 	case "json":
 		return &render.JSONRenderer{}
+	case "jsonl":
+		return &render.JSONLRenderer{
+			Version:     VER,
+			OutputLines: options.GetI(OPT_EXTRA),
+		}
 	case "xml":
 		return &render.XMLRenderer{Version: VER}
 	case "tap13":
@@ -416,6 +439,7 @@ func printCompletion() int {
 	case "zsh":
 		fmt.Print(zsh.Generate(info, optMap, APP, "*.recipe"))
 	default:
+		terminal.Error("Unsupported completion format %s", options.GetS(OPT_COMPLETION))
 		return 1
 	}
 
@@ -441,7 +465,7 @@ func genUsage() *usage.Info {
 	info.AddOption(OPT_VARIABLES, "List recipe variables")
 	info.AddOption(OPT_BARCODE, "Show unique barcode for test {s-}(based on recipe and required packages){!}")
 	info.AddOption(OPT_TIME, "Print execution time for every action")
-	info.AddOption(OPT_FORMAT, "Output format {s-}(tap13|tap14|json|xml){!}", "format")
+	info.AddOption(OPT_FORMAT, "Output format {s-}(tap13|tap14|json|jsonl|xml){!}", "format")
 	info.AddOption(OPT_DIR, "Path to working directory", "dir")
 	info.AddOption(OPT_PATH, "Path to directory with binaries", "path")
 	info.AddOption(OPT_ERROR_DIR, "Path to directory for errors data", "dir")
@@ -486,6 +510,11 @@ func genUsage() *usage.Info {
 	info.AddExample(
 		"app.recipe --format json 1> ~/results/app.json",
 		"Run tests from app.recipe and save result in JSON format",
+	)
+
+	info.AddExample(
+		"app.recipe --format jsonl",
+		"Run tests from app.recipe and print results as a stream of JSON lines (NDJSON)",
 	)
 
 	info.AddRawExample(

@@ -91,7 +91,10 @@ func WaitPID(action *recipe.Action) error {
 	timeout = mathutil.Between(timeout, 0.01, 3600.0)
 	timeoutDur := timeutil.ToSeconds(timeout)
 
-	for range time.NewTicker(25 * time.Millisecond).C {
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+
+	for range ticker.C {
 		if time.Since(start) >= timeoutDur {
 			break
 		}
@@ -151,7 +154,10 @@ func WaitFS(action *recipe.Action) error {
 	timeout = mathutil.Between(timeout, 0.01, 3600.0)
 	timeoutDur := timeutil.ToSeconds(timeout)
 
-	for range time.NewTicker(25 * time.Millisecond).C {
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+
+	for range ticker.C {
 		switch {
 		case !action.Negative && fsutil.IsExist(file),
 			action.Negative && !fsutil.IsExist(file):
@@ -207,7 +213,10 @@ func WaitConnect(action *recipe.Action) error {
 	timeout = mathutil.Between(timeout, 0.01, 3600.0)
 	timeoutDur := timeutil.ToSeconds(timeout)
 
-	for range time.NewTicker(25 * time.Millisecond).C {
+	ticker := time.NewTicker(25 * time.Millisecond)
+	defer ticker.Stop()
+
+	for range ticker.C {
 		conn, err := net.DialTimeout(network, address, time.Second)
 
 		if conn != nil {
@@ -351,6 +360,18 @@ func Env(action *recipe.Action) error {
 
 	envValue := os.Getenv(name)
 
+	// Command line environment variables (e.g. "FOO=bar cmd") are set only for
+	// the spawned process, so they have priority over the current environment
+	if action.Command != nil {
+		for _, variable := range action.Command.Env {
+			varName, varValue, hasValue := strings.Cut(variable, "=")
+
+			if hasValue && varName == name {
+				envValue = varValue
+			}
+		}
+	}
+
 	switch {
 	case !action.Negative && envValue != value:
 		return fmt.Errorf(
@@ -422,11 +443,11 @@ func sendSignalToCmd(sig syscall.Signal, cmd *exec.Cmd) error {
 		return fmt.Errorf("Can't find process PID (process already dead?)")
 	}
 
-	if cmd.ProcessState.Exited() {
+	if cmd.ProcessState != nil {
 		return fmt.Errorf("Can't send signal - process already dead")
 	}
 
-	return signal.Send(cmd.ProcessState.Pid(), sig)
+	return signal.Send(cmd.Process.Pid, sig)
 }
 
 // sendSignalToPID sends signal to PID from PID file

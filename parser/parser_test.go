@@ -9,6 +9,8 @@ package parser
 
 import (
 	"errors"
+	"strconv"
+	"strings"
 	"testing"
 
 	. "github.com/essentialkaos/check"
@@ -31,47 +33,47 @@ var _ = Suite(&ParseSuite{})
 func (s *ParseSuite) TestGlobalErrors(c *C) {
 	recipe, err := Parse("../testdata/test0.recipe")
 
-	c.Assert(err, DeepEquals, errors.New("file ../testdata/test0.recipe doesn't exist or not accessible"))
+	c.Assert(err.Error(), Equals, "file ../testdata/test0.recipe doesn't exist or is not accessible")
 	c.Assert(recipe, IsNil)
 
 	recipe, err = Parse("../testdata/test2.recipe")
 
-	c.Assert(err, DeepEquals, errors.New("parsing error in line 3: action \"unsafe-actions\" has too many arguments (maximum is 1)"))
+	c.Assert(err.Error(), Equals, "parsing error in line 3: action \"unsafe-actions\" has too many arguments (maximum is 1)")
 	c.Assert(recipe, IsNil)
 
 	recipe, err = Parse("../testdata/test3.recipe")
 
-	c.Assert(err, DeepEquals, errors.New("parsing error in line 3: \"123\" is not allowed as value for unsafe-actions"))
+	c.Assert(err.Error(), Equals, "parsing error in line 3: \"123\" is not allowed as value for unsafe-actions")
 	c.Assert(recipe, IsNil)
 
 	recipe, err = Parse("../testdata/test4.recipe")
 
-	c.Assert(err, DeepEquals, errors.New("parsing error in line 4: \"123\" is not allowed as value for require-root"))
+	c.Assert(err.Error(), Equals, "parsing error in line 4: \"123\" is not allowed as value for require-root")
 	c.Assert(recipe, IsNil)
 
 	recipe, err = Parse("../testdata/test5.recipe")
 
-	c.Assert(err, DeepEquals, errors.New("parsing error in line 6: keyword \"exist\" is not allowed there"))
+	c.Assert(err.Error(), Equals, "parsing error in line 6: keyword \"exist\" is not allowed there")
 	c.Assert(recipe, IsNil)
 
 	recipe, err = Parse("../testdata/test6.recipe")
 
-	c.Assert(err, DeepEquals, errors.New("file ../testdata/test6.recipe is empty"))
+	c.Assert(err.Error(), Equals, "file ../testdata/test6.recipe is empty")
 	c.Assert(recipe, IsNil)
 
 	recipe, err = Parse("../testdata/test7.recipe")
 
-	c.Assert(err, DeepEquals, errors.New("parsing error in line 3: \"123\" is not allowed as value for unsafe-actions"))
+	c.Assert(err.Error(), Equals, "parsing error in line 3: \"123\" is not allowed as value for unsafe-actions")
 	c.Assert(recipe, IsNil)
 
 	recipe, err = Parse("../testdata/test8.recipe")
 
-	c.Assert(err, DeepEquals, errors.New("parsing error in line 5: keyword \"expect\" is not allowed there"))
+	c.Assert(err.Error(), Equals, "parsing error in line 5: keyword \"expect\" is not allowed there")
 	c.Assert(recipe, IsNil)
 
 	recipe, err = Parse("../testdata/test9.recipe")
 
-	c.Assert(err, DeepEquals, errors.New("parsing error in line 3: group command (with prefix +) cannot be defined as first in a recipe"))
+	c.Assert(err.Error(), Equals, "parsing error in line 3: group command (with prefix +) cannot be defined as first in a recipe")
 	c.Assert(recipe, IsNil)
 }
 
@@ -175,4 +177,37 @@ func (s *ParseSuite) TestAux(c *C) {
 	c.Assert(err, NotNil)
 
 	c.Assert(extractTag("command: \"asd\""), Equals, "")
+}
+
+func (s *ParseSuite) TestScannerLimit(c *C) {
+	// the scanner limit counts the newline, so a line content of MAX_LINE_SIZE-1
+	// is the largest that parses, and MAX_LINE_SIZE is the smallest that fails
+	head := "command \"echo x\" \"d\"\n"
+	indent := "    output-contains "
+
+	makeLine := func(contentLen int) string {
+		return head + indent + strings.Repeat("a", contentLen-len(indent)) + "\n"
+	}
+
+	recipe, err := parseRecipeData("test.recipe", strings.NewReader(makeLine(MAX_LINE_SIZE-1)))
+
+	c.Assert(err, IsNil)
+	c.Assert(recipe, NotNil)
+
+	// a line one byte over the limit must fail loudly, not truncate silently
+	recipe, err = parseRecipeData("test.recipe", strings.NewReader(makeLine(MAX_LINE_SIZE)))
+
+	c.Assert(err, NotNil)
+	c.Assert(recipe, IsNil)
+	c.Assert(err, ErrorMatches, `.*token too long.*`)
+}
+
+func (s *ParseSuite) TestFloatOptionErrorChain(c *C) {
+	_, err := getOptionFloatValue("delay", "abcd")
+
+	c.Assert(err, NotNil)
+	c.Assert(err, ErrorMatches, `.*is not allowed as value for delay.*`)
+
+	// the underlying strconv error must be reachable through the %w wrap
+	c.Assert(errors.As(err, new(*strconv.NumError)), Equals, true)
 }

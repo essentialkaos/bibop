@@ -3,3 +3,4 @@ extend-exclude = ["go.sum"]
 
 [default.extend-words]
 wrk = "wrk"
+certifi = "certifi"

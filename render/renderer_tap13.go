@@ -63,7 +63,7 @@ func (rr *TAP13Renderer) CommandSkipped(c *recipe.Command, isLast bool) {
 			"ok %d - %s %s # SKIP\n",
 			rr.index,
 			rr.formatActionName(a),
-			rr.formatActionArgs(a),
+			formatTAPActionArgs(a),
 		)
 
 		rr.index++
@@ -72,13 +72,18 @@ func (rr *TAP13Renderer) CommandSkipped(c *recipe.Command, isLast bool) {
 
 // CommandFailed prints info about failed command
 func (rr *TAP13Renderer) CommandFailed(c *recipe.Command, err error) {
-	fmt.Printf("Bail out! %v\n", err)
+	fmt.Printf("# Failed to execute command: %v\n", err)
+
+	for range c.Actions {
+		fmt.Printf("ok %d - command not executed # SKIP\n", rr.index)
+		rr.index++
+	}
 }
 
-// CommandFailed prints info about executed command
+// CommandDone prints info about executed command
 func (rr *TAP13Renderer) CommandDone(c *recipe.Command, isLast bool) {}
 
-// ActionInProgress prints info about action in progress
+// ActionStarted prints info about action in progress
 func (rr *TAP13Renderer) ActionStarted(a *recipe.Action) {}
 
 // ActionFailed prints info about failed action
@@ -87,12 +92,18 @@ func (rr *TAP13Renderer) ActionFailed(a *recipe.Action, err error) {
 		"not ok %d - %s %s\n",
 		rr.index,
 		rr.formatActionName(a),
-		rr.formatActionArgs(a),
+		formatTAPActionArgs(a),
 	)
 	fmt.Print("  ---\n")
-	fmt.Printf("  message: '%v'\n", err)
+	fmt.Printf("  message: '%s'\n", escapeYAML(err.Error()))
+	fmt.Print("  ...\n")
 
 	rr.index++
+
+	for range remainingActions(a) {
+		fmt.Printf("ok %d - not executed # SKIP\n", rr.index)
+		rr.index++
+	}
 }
 
 // ActionDone prints info about successfully finished action
@@ -101,7 +112,7 @@ func (rr *TAP13Renderer) ActionDone(a *recipe.Action, isLast bool) {
 		"ok %d - %s %s\n",
 		rr.index,
 		rr.formatActionName(a),
-		rr.formatActionArgs(a),
+		formatTAPActionArgs(a),
 	)
 
 	rr.index++
@@ -166,25 +177,4 @@ func (rr *TAP13Renderer) formatActionName(a *recipe.Action) string {
 	}
 
 	return a.Name
-}
-
-// formatActionArgs format command arguments and return it as string
-func (rr *TAP13Renderer) formatActionArgs(a *recipe.Action) string {
-	var result string
-
-	for index := range a.Arguments {
-		arg, _ := a.GetS(index)
-
-		if strings.Contains(arg, " ") {
-			result += "\"" + arg + "\""
-		} else {
-			result += arg
-		}
-
-		if index+1 != len(a.Arguments) {
-			result += " "
-		}
-	}
-
-	return result
 }

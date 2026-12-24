@@ -18,7 +18,7 @@ jobs:
 
     strategy:
       matrix:
-        go: [ 'oldstable', 'stable' ]
+        go: [ 'stable' ]
 
     steps:
       - name: Checkout
@@ -36,7 +36,7 @@ jobs:
         run: make all
 
       - name: Run tests
-        run: go test -covermode=count ./parser ./recipe -coverprofile=cover.out
+        run: go test -covermode=count ./parser ./recipe ./render -coverprofile=cover.out
 
       - name: Send coverage data to Coveralls
         uses: essentialkaos/goveralls-action@v2
@@ -141,5 +141,5 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Check spelling
-        uses: crate-ci/typos@master
+        uses: crate-ci/typos@main
         continue-on-error: true

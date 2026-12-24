@@ -10,9 +10,15 @@ package action
 import (
 	"fmt"
 	"os/exec"
+	"regexp"
 
 	"github.com/essentialkaos/bibop/recipe"
 )
+
+// ////////////////////////////////////////////////////////////////////////////////// //
+
+// pythonModuleNameRegex is regexp for Python module name validation
+var pythonModuleNameRegex = regexp.MustCompile(`^[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*$`)
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
@@ -22,6 +28,10 @@ func Python2Package(action *recipe.Action) error {
 
 	if err != nil {
 		return err
+	}
+
+	if !pythonModuleNameRegex.MatchString(pkg) {
+		return fmt.Errorf("Invalid Python2 module name %q", pkg)
 	}
 
 	if checkPythonPackageLoad(2, pkg) != nil {
@@ -37,6 +47,10 @@ func Python3Package(action *recipe.Action) error {
 
 	if err != nil {
 		return err
+	}
+
+	if !pythonModuleNameRegex.MatchString(pkg) {
+		return fmt.Errorf("Invalid Python3 module name %q", pkg)
 	}
 
 	if checkPythonPackageLoad(3, pkg) != nil {

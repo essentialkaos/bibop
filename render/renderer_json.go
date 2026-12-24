@@ -44,17 +44,18 @@ type recipeInfo struct {
 }
 
 type command struct {
-	Actions      []*action `json:"actions,omitempty"`
-	User         string    `json:"user,omitempty"`
-	Tag          string    `json:"tag,omitempty"`
-	Cmdline      string    `json:"cmdline"`
-	Description  string    `json:"description"`
-	Env          []string  `json:"env,omitempty"`
-	ErrorMessage string    `json:"error_message,omitempty"`
-	IsFailed     bool      `json:"is_failed"`
+	Actions      []*jsonAction `json:"actions,omitempty"`
+	User         string        `json:"user,omitempty"`
+	Tag          string        `json:"tag,omitempty"`
+	Cmdline      string        `json:"cmdline"`
+	Description  string        `json:"description"`
+	Env          []string      `json:"env,omitempty"`
+	ErrorMessage string        `json:"error_message,omitempty"`
+	IsFailed     bool          `json:"is_failed"`
+	IsSkipped    bool          `json:"is_skipped,omitempty"`
 }
 
-type action struct {
+type jsonAction struct {
 	Arguments    []string `json:"arguments"`
 	Name         string   `json:"name"`
 	ErrorMessage string   `json:"error_message,omitempty"`
@@ -93,18 +94,35 @@ func (rr *JSONRenderer) CommandStarted(c *recipe.Command) {
 }
 
 // CommandSkipped prints info about skipped command
-func (rr *JSONRenderer) CommandSkipped(c *recipe.Command, isLast bool) {}
+func (rr *JSONRenderer) CommandSkipped(c *recipe.Command, isLast bool) {
+	if rr.report == nil {
+		return
+	}
+
+	skipped := rr.convertCommand(c)
+	skipped.IsSkipped = true
+
+	rr.report.Commands = append(rr.report.Commands, skipped)
+}
 
 // CommandFailed prints info about failed command
 func (rr *JSONRenderer) CommandFailed(c *recipe.Command, err error) {
+	if rr.curCommand == nil || rr.report == nil {
+		return
+	}
+
 	rr.curCommand.IsFailed = true
 	rr.curCommand.ErrorMessage = err.Error()
 
 	rr.report.Commands = append(rr.report.Commands, rr.curCommand)
 }
 
-// CommandFailed prints info about executed command
+// CommandDone prints info about executed command
 func (rr *JSONRenderer) CommandDone(c *recipe.Command, isLast bool) {
+	if rr.curCommand == nil || rr.report == nil {
+		return
+	}
+
 	rr.report.Commands = append(rr.report.Commands, rr.curCommand)
 }
 
@@ -113,23 +131,49 @@ func (rr *JSONRenderer) ActionStarted(a *recipe.Action) {}
 
 // ActionFailed prints info about failed action
 func (rr *JSONRenderer) ActionFailed(a *recipe.Action, err error) {
-	action := rr.convertAction(a)
+	if rr.curCommand == nil || rr.report == nil {
+		return
+	}
 
-	action.IsFailed = true
-	action.ErrorMessage = err.Error()
+	act := rr.convertAction(a)
 
-	rr.curCommand.Actions = append(rr.curCommand.Actions, action)
+	act.IsFailed = true
+	act.ErrorMessage = err.Error()
+
+	rr.curCommand.Actions = append(rr.curCommand.Actions, act)
+	rr.curCommand.IsFailed = true
+	rr.report.Commands = append(rr.report.Commands, rr.curCommand)
 }
 
 // ActionDone prints info about successfully finished action
 func (rr *JSONRenderer) ActionDone(a *recipe.Action, isLast bool) {
+	if rr.curCommand == nil {
+		return
+	}
+
 	rr.curCommand.Actions = append(rr.curCommand.Actions, rr.convertAction(a))
 }
 
 // Result prints info about test results
 func (rr *JSONRenderer) Result(passes, fails, skips int) {
-	rr.report.Results = &results{passes, fails, skips, time.Since(rr.start).Seconds()}
-	data, _ := json.MarshalIndent(rr.report, "", "  ")
+	if rr.report == nil {
+		return
+	}
+
+	rr.report.Results = &results{
+		Passed:   passes,
+		Failed:   fails,
+		Skipped:  skips,
+		Duration: time.Since(rr.start).Seconds(),
+	}
+
+	data, err := json.MarshalIndent(rr.report, "", "  ")
+
+	if err != nil {
+		fmt.Println(`{"error": "Can't marshal report"}`)
+		return
+	}
+
 	fmt.Println(string(data))
 }
 
@@ -147,19 +191,19 @@ func (rr *JSONRenderer) convertCommand(c *recipe.Command) *command {
 }
 
 // convertAction converts action to inner format
-func (rr *JSONRenderer) convertAction(a *recipe.Action) *action {
-	action := &action{}
+func (rr *JSONRenderer) convertAction(a *recipe.Action) *jsonAction {
+	act := &jsonAction{Arguments: make([]string, 0, len(a.Arguments))}
 
 	if a.Negative {
-		action.Name = "!" + a.Name
+		act.Name = "!" + a.Name
 	} else {
-		action.Name = a.Name
+		act.Name = a.Name
 	}
 
 	for index := range a.Arguments {
 		arg, _ := a.GetS(index)
-		action.Arguments = append(action.Arguments, arg)
+		act.Arguments = append(act.Arguments, arg)
 	}
 
-	return action
+	return act
 }

@@ -10,6 +10,7 @@ package action
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/essentialkaos/ek/v14/req"
 
@@ -25,6 +26,9 @@ const (
 	PROP_HTTP_AUTH_USERNAME   = "HTTP_AUTH_USERNAME"
 	PROP_HTTP_AUTH_PASSWORD   = "HTTP_AUTH_PASSWORD"
 )
+
+// HTTP_REQUEST_TIMEOUT is default HTTP request timeout
+const HTTP_REQUEST_TIMEOUT time.Duration = 30 * time.Second
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
@@ -63,7 +67,7 @@ func HTTPStatus(action *recipe.Action) error {
 	resp, err := makeHTTPRequest(action, method, url, payload).Do()
 
 	if err != nil {
-		return fmt.Errorf("Can't send HTTP request %s %s", method, url)
+		return fmt.Errorf("Can't send HTTP request %s %s: %w", method, url, err)
 	}
 
 	switch {
@@ -117,7 +121,7 @@ func HTTPHeader(action *recipe.Action) error {
 	resp, err := makeHTTPRequest(action, method, url, payload).Do()
 
 	if err != nil {
-		return fmt.Errorf("Can't send HTTP request %s %s", method, url)
+		return fmt.Errorf("Can't send HTTP request %s %s: %w", method, url, err)
 	}
 
 	isHeaderPresent := resp.Header.Get(headerName) == headerValue
@@ -170,7 +174,7 @@ func HTTPContains(action *recipe.Action) error {
 	resp, err := makeHTTPRequest(action, method, url, payload).Do()
 
 	if err != nil {
-		return fmt.Errorf("Can't send HTTP request %s %s", method, url)
+		return fmt.Errorf("Can't send HTTP request %s %s: %w", method, url, err)
 	}
 
 	containsSubstr := strings.Contains(resp.String(), substr)
@@ -220,7 +224,7 @@ func HTTPJSON(action *recipe.Action) error {
 	resp, err := makeHTTPRequest(action, method, url, "").Do()
 
 	if err != nil {
-		return fmt.Errorf("Can't send HTTP request %s %s", method, url)
+		return fmt.Errorf("Can't send HTTP request %s %s: %w", method, url, err)
 	}
 
 	querySlice := parseJSONQuery(query)
@@ -330,6 +334,7 @@ func makeHTTPRequest(action *recipe.Action, method, url, payload string) *req.Re
 		URL:            url,
 		AutoDiscard:    true,
 		FollowRedirect: true,
+		Timeout:        HTTP_REQUEST_TIMEOUT,
 	}
 
 	if payload != "" {

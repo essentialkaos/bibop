@@ -8,11 +8,14 @@ package action
 // ////////////////////////////////////////////////////////////////////////////////// //
 
 import (
+	"crypto/sha256"
 	"fmt"
-	"hash/crc32"
+	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/essentialkaos/ek/v14/fsutil"
+	"github.com/essentialkaos/ek/v14/hashutil"
 
 	"github.com/essentialkaos/bibop/recipe"
 )
@@ -42,15 +45,15 @@ func Backup(action *recipe.Action, tmpDir string) error {
 		return fmt.Errorf("Object %s is not a file", path)
 	}
 
-	pathCRC32 := calcCRC32Q(path)
+	backupFile := getBackupFile(tmpDir, path)
 
-	err = fsutil.CopyFile(path, tmpDir+"/"+pathCRC32)
+	err = fsutil.CopyFile(path, backupFile)
 
 	if err != nil {
 		return fmt.Errorf("Can't backup file: %v", err)
 	}
 
-	err = fsutil.CopyAttr(path, tmpDir+"/"+pathCRC32)
+	err = fsutil.CopyAttr(path, backupFile)
 
 	if err != nil {
 		return fmt.Errorf("Can't copy attributes: %v", err)
@@ -73,8 +76,7 @@ func BackupRestore(action *recipe.Action, tmpDir string) error {
 		return err
 	}
 
-	pathCRC32 := calcCRC32Q(path)
-	backupFile := tmpDir + "/" + pathCRC32
+	backupFile := getBackupFile(tmpDir, path)
 
 	switch {
 	case !isSafePath:
@@ -83,22 +85,31 @@ func BackupRestore(action *recipe.Action, tmpDir string) error {
 		return fmt.Errorf("Backup file for %s does not exist", path)
 	}
 
-	err = os.Remove(path)
+	// Restore to a temporary file next to the target and rename it over the
+	// original, so the original file is never removed before the backup data
+	// is fully in place
+	tmpFile := path + ".bibop-restore"
+
+	err = restoreFile(backupFile, tmpFile)
 
 	if err != nil {
-		return fmt.Errorf("Can't remove original file: %v", err)
+		return err
 	}
 
-	err = fsutil.CopyFile(backupFile, path)
+	err = fsutil.CopyAttr(backupFile, tmpFile)
 
 	if err != nil {
-		return fmt.Errorf("Can't copy backup file: %v", err)
-	}
+		os.Remove(tmpFile) //nolint:errcheck
 
-	err = fsutil.CopyAttr(backupFile, path)
-
-	if err != nil {
 		return fmt.Errorf("Can't copy attributes: %v", err)
+	}
+
+	err = os.Rename(tmpFile, path)
+
+	if err != nil {
+		os.Remove(tmpFile) //nolint:errcheck
+
+		return fmt.Errorf("Can't restore file: %v", err)
 	}
 
 	return nil
@@ -106,8 +117,58 @@ func BackupRestore(action *recipe.Action, tmpDir string) error {
 
 // ////////////////////////////////////////////////////////////////////////////////// //
 
-// calcCRC32Q calculate CRC32 checksum
-func calcCRC32Q(data string) string {
-	table := crc32.MakeTable(0xD5828281)
-	return fmt.Sprintf("%08x", crc32.Checksum([]byte(data), table))
+// restoreFile copies backup file to the temporary file, creating it exclusively
+// (so a symlink planted at the temp path can't redirect the write)
+func restoreFile(backupFile, tmpFile string) error {
+	_ = os.Remove(tmpFile)
+
+	src, err := os.Open(backupFile)
+
+	if err != nil {
+		return fmt.Errorf("Can't open backup file: %v", err)
+	}
+
+	defer src.Close()
+
+	fi, err := src.Stat()
+
+	if err != nil {
+		return fmt.Errorf("Can't get backup file info: %v", err)
+	}
+
+	dst, err := os.OpenFile(tmpFile, os.O_CREATE|os.O_EXCL|os.O_WRONLY, fi.Mode().Perm())
+
+	if err != nil {
+		return fmt.Errorf("Can't create temporary file: %v", err)
+	}
+
+	_, err = io.Copy(dst, src)
+
+	if err != nil {
+		dst.Close()        //nolint:errcheck
+		os.Remove(tmpFile) //nolint:errcheck
+
+		return fmt.Errorf("Can't copy backup file: %v", err)
+	}
+
+	err = dst.Close()
+
+	if err != nil {
+		os.Remove(tmpFile) //nolint:errcheck
+
+		return fmt.Errorf("Can't close temporary file: %v", err)
+	}
+
+	return nil
+}
+
+// getBackupFile returns path to backup file for given path
+func getBackupFile(tmpDir, path string) string {
+	absPath, err := filepath.Abs(path)
+
+	if err != nil {
+		absPath = path
+	}
+
+	return tmpDir + "/" + hashutil.String(absPath, sha256.New()).String()
 }
