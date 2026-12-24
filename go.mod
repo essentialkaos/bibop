@@ -1,6 +1,6 @@
 module github.com/essentialkaos/bibop
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/buger/jsonparser v1.7.0
