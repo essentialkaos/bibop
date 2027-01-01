@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/buger/jsonparser v1.7.0
-	github.com/creack/pty v1.1.24
+	github.com/creack/pty v1.1.25
 	github.com/essentialkaos/check v1.4.1
 	github.com/essentialkaos/ek/v14 v14.8.0
 )
